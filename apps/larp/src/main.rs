@@ -270,6 +270,11 @@ fn main() -> Result<()> {
                 mods::start_ultrawide(exe.parent());
                 mods::load_mods();
             }
+            // Fork: a launcher that cannot pass `--stream-budget` or
+            // `--card-budget` can set them in the environment instead (MB).
+            let from_env = |name: &str| std::env::var(name).ok().and_then(|v| v.trim().parse::<u64>().ok());
+            let stream_budget = stream_budget.or_else(|| from_env("LARP_STREAM_BUDGET"));
+            let card_budget = card_budget.or_else(|| from_env("LARP_CARD_BUDGET"));
             run::run(&exe, unimplemented, strict, execute, console, stream_budget, card_budget, &title_args)
         }
         Command::Config => show_config(),
