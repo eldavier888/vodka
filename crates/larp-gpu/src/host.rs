@@ -11375,7 +11375,7 @@ impl HostList {
         let can_park = can_park && crate::capture::folder().is_none() && !crate::passrec::on();
         if can_park
             && PENDING_CLOSES
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| (n < MOST_PENDING_CLOSES).then_some(n + 1))
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| (n < MOST_PENDING_CLOSES).then_some(n + 1))
                 .is_ok()
         {
             self.pending_close.store(true, Ordering::Release);

@@ -12,3 +12,6 @@ miniz_oxide = "0.8"
 
 [features]
 sitex = []
+
+# Fork: this crate does not take the workspace lints (said so to quiet cargo).
+[lints]
