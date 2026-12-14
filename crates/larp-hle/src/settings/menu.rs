@@ -166,8 +166,33 @@ pub(super) struct Menu {
 /// at the launch alone.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
     (0..s.opts.len())
-        .filter(|&i| s.opts[i].def.page == PAGES[page] && !s.opts[i].def.at_launch() && !s.opts[i].def.ini_only())
+        .filter(|&i| {
+            let def = s.opts[i].def;
+            def.page == PAGES[page] && !def.at_launch() && !def.ini_only() && !row_hidden(def)
+        })
         .collect()
+}
+
+/// Options of the title nothing reads: no reader of them was found in its code,
+/// so a change does nothing. Still read from the file.
+const NO_READER: &[&str] = &["desired_fps", "graphics_quality_preset", "texture_quality", "sharpen_intensity"];
+
+/// A row the menu leaves out: an option that does nothing on this card or in
+/// this build. The file still takes it.
+fn row_hidden(def: &larp_game::settings::Setting) -> bool {
+    if NO_READER.contains(&def.key) {
+        return true;
+    }
+    // Below ray-tracing tier 1.1 every ray misses; the layer keeps these at
+    // their lowest (`super::no_rt_default`).
+    if super::no_rt_default(def.key).is_some() {
+        return true;
+    }
+    match def.target {
+        Target::RayReconstruction => larp_gpu::dlss::rr_missing(),
+        Target::Reflex => larp_gpu::reflex::missing(),
+        _ => false,
+    }
 }
 
 fn index(pick: Pick) -> usize {
@@ -178,12 +203,22 @@ fn pick(index: usize) -> Pick {
     index.checked_sub(1)
 }
 
-/// Hide Native when the active profile, output or backend cannot use it.
-/// Recheck on confirmation too, in case the backend changed while editing.
+/// A choice the menu leaves out because it cannot work in this run: Native
+/// where the profile, output or backend cannot use it; an upscaler or a frame
+/// generator found missing at the start; more generated frames than any
+/// generator found can make. Rechecked on confirmation too, in case the
+/// backend changed while editing.
 fn hidden(def: &larp_game::settings::Setting, index: usize) -> bool {
-    matches!(def.target, Target::UpscalerScale)
-        && pick(index).is_some_and(|i| def.choices[i].value == 1.0)
-        && !larp_gpu::dlss::native_available()
+    let Some(value) = pick(index).map(|i| def.choices[i].value) else {
+        return false;
+    };
+    match def.target {
+        Target::UpscalerScale => value == 1.0 && !larp_gpu::dlss::native_available(),
+        Target::Upscaler => value != 0.0 && larp_gpu::dlss::upscaler_missing(value as u32),
+        Target::FrameGenerator => larp_gpu::dlssfg::generator_missing(value as u32),
+        Target::FrameGeneration => value != 0.0 && !larp_gpu::dlssfg::count_offered(value as u32),
+        _ => false,
+    }
 }
 
 /// The next choice from `from` by `step` (1 or `n - 1`) of `n`, past those

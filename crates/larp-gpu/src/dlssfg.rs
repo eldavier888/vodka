@@ -255,6 +255,34 @@ pub fn offered() -> Result<(Generator, u32), String> {
     })
 }
 
+/// For the settings menu: the generator of the file's number (1 DLSS, 2 FSR,
+/// 4 MVFG) was found unable to generate in this run. False while not yet known,
+/// and for XeSS (3), which [`crate::xefg`] readies on its own.
+pub fn generator_missing(which: u32) -> bool {
+    generator_of(which).is_some_and(|g| matches!(OFFERED[g.index()].get(), Some(Err(_))))
+}
+
+/// For the settings menu: whether `count` frames generated to each of the
+/// title's (1 to 3) can be had from any generator found in this run; true
+/// while none is known yet.
+pub fn count_offered(count: u32) -> bool {
+    let known: Vec<u32> = OFFERED.iter().filter_map(|o| o.get()?.as_ref().ok().copied()).collect();
+    let tried = OFFERED.iter().all(|o| o.get().is_some());
+    if known.is_empty() {
+        return !tried;
+    }
+    known.iter().any(|&most| count <= most)
+}
+
+fn generator_of(which: u32) -> Option<Generator> {
+    match which {
+        1 => Some(Generator::Dlss),
+        2 => Some(Generator::Fsr),
+        4 => Some(Generator::Mvfg),
+        _ => None,
+    }
+}
+
 /// Asks for `count` frames generated to each of the title's (0: off), from
 /// any thread at any time; taken at the title's next present. What will be
 /// generated: `count` within what [`offered`] says, 0 where it offers none.

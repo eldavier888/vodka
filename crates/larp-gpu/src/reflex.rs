@@ -148,6 +148,12 @@ pub fn set(mode: Mode) {
     WANTED.store(mode as u8, Relaxed);
 }
 
+/// For the settings menu: the driver's Reflex was found unavailable (not NVIDIA,
+/// or no interface). False while not yet known.
+pub fn missing() -> bool {
+    matches!(API.get(), Some(Err(_)))
+}
+
 /// For the settings menu: how the mode stands now.
 pub fn status() -> String {
     let wanted = WANTED.load(Relaxed);

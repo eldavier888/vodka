@@ -735,6 +735,22 @@ pub(crate) fn ngx() -> Option<&'static Ngx> {
     NGX.get()
 }
 
+/// For the settings menu: `upscaler` ([`DLSS`], [`FSR`] or [`XESS`]) was found
+/// unable to answer in this run, or none of them can. False while not yet known.
+pub fn upscaler_missing(upscaler: u32) -> bool {
+    NOT_USED.get().is_some()
+        || upscaler
+            .checked_sub(1)
+            .and_then(|i| MISSING.get(i as usize))
+            .is_some_and(|slot| slot.get().is_some())
+}
+
+/// For the settings menu: ray reconstruction was found unavailable in this run
+/// (no DLSS, or NGX without its RR runtime). False while not yet known.
+pub fn rr_missing() -> bool {
+    upscaler_missing(DLSS) || NGX.get().is_some_and(|ngx| !ngx.rr_available)
+}
+
 pub fn rr_available() -> bool {
     NGX.get().is_some_and(|ngx| ngx.rr_available)
 }
