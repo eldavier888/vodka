@@ -11061,6 +11061,9 @@ impl<'a> Lower<'a> {
             && !(self.x.native.wave64 && host_uses_wave32())
             && !LANE_PAIRS.get()
             && !LOCAL_WAVES.get()
+            // AMD's compiler crashes on the widened form or the card hangs (VGLALALA, vodka-rdna
+            // #63, upstream PR #1632): the handle stays each lane's own there.
+            && !host_is_amd()
             && self.whole_blocks().is_some();
         if !widenable || SPLIT_JOINS.get() {
             return Some(true);

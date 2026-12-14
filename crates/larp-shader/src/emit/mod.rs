@@ -853,8 +853,9 @@ pub fn no_live_quads() -> bool {
 /// [from larp #3535] `LARP_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
 /// translated with every lane going on past the kill, the killed ones until the export
 /// ([`lower::with_kills_going_on`]), instead of with the killed lanes leaving at the kill.
-/// `0`, `all`, `rdna-exclusions` or a list of program hashes ([`read_kills_go_on`]). Unset, it takes every such
-/// program on an AMD card but an RX 6000 one ([`kills_go_on_default`]); on another card it
+/// `0`, `all` or a list of program hashes ([`read_kills_go_on`]). Unset, it takes every such
+/// program but five ([`RDNA_DISCARD_PROGRAMS`]) on an AMD card but an RX 6000 one
+/// ([`kills_go_on_default`]); on another card it
 /// takes none, whatever it says ([`kills_go_on_takes`]). `0` gives the translations from
 /// before this form: the switch to set where the form removes the device.
 ///
@@ -866,10 +867,9 @@ pub fn no_live_quads() -> bool {
 /// does where AMD's Windows driver removed the device (larp #353).
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum KillsGoOn {
-    /// Not set, or not readable: every such program where [`kills_go_on_default`] holds.
+    /// Not set, not readable, or `rdna-exclusions`: every such program where
+    /// [`kills_go_on_default`] holds, but for [`RDNA_DISCARD_PROGRAMS`].
     ByHost,
-    /// Keep the host policy except on five reported AMD driver hangs.
-    RdnaExclusions,
     /// `0`, `off`, `none`, `false`, `no`.
     None,
     /// `1`, `on`, `all`, `true`, `yes`, also as one entry of a list (`all,<hash>`).
@@ -882,8 +882,11 @@ enum KillsGoOn {
 const KILLS_GO_ON_ALL: [&str; 5] = ["1", "on", "all", "true", "yes"];
 const KILLS_GO_ON_NONE: [&str; 5] = ["0", "off", "none", "false", "no"];
 
-// VGLALALA, vodka-rdna #63 (v1.3.3, retained in v1.4.0). Keep this
-// diagnostic opt-in until the driver and foliage comparisons are complete.
+// VGLALALA, vodka-rdna #63 (v1.3.3, retained in v1.4.0): pixel programs that
+// hang the card with every lane going on. With these left out and no widened
+// descriptor join (`lower::Lower::split_join`), an RX 7900 XTX went from 3
+// hangs in 8 runs to none in 15 (upstream PR #1632). `LARP_KILLS_GO_ON=all`
+// takes them too. Upstream leaves them in unless asked.
 const RDNA_DISCARD_PROGRAMS: [u64; 5] = [
     0x35df_f737_5942_8365,
     0x43fc_2af1_f709_20f1,
@@ -897,11 +900,8 @@ const RDNA_DISCARD_PROGRAMS: [u64; 5] = [
 fn read_kills_go_on(value: Option<&str>) -> (KillsGoOn, Vec<String>) {
     let v = value.map(str::trim).unwrap_or_default();
     let word = v.to_ascii_lowercase();
-    if word.is_empty() {
+    if word.is_empty() || word == "rdna-exclusions" {
         return (KillsGoOn::ByHost, Vec::new());
-    }
-    if word == "rdna-exclusions" {
-        return (KillsGoOn::RdnaExclusions, Vec::new());
     }
     if KILLS_GO_ON_NONE.contains(&word.as_str()) {
         return (KillsGoOn::None, Vec::new());
@@ -942,8 +942,7 @@ impl KillsGoOn {
     /// is what unset says ([`kills_go_on_default`]).
     fn takes(&self, default: bool, hash: u64) -> bool {
         match self {
-            KillsGoOn::ByHost => default,
-            KillsGoOn::RdnaExclusions => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
+            KillsGoOn::ByHost => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
             KillsGoOn::None => false,
             KillsGoOn::All => true,
             KillsGoOn::Named(named) => named.binary_search(&hash).is_ok(),
@@ -953,8 +952,7 @@ impl KillsGoOn {
     /// What the translation cache keys: nothing when no program is taken.
     fn key(&self, default: bool) -> Option<String> {
         match self {
-            KillsGoOn::ByHost => default.then(|| "all".to_owned()),
-            KillsGoOn::RdnaExclusions => default.then(|| "rdna-exclusions".to_owned()),
+            KillsGoOn::ByHost => default.then(|| "rdna-exclusions".to_owned()),
             KillsGoOn::None => None,
             KillsGoOn::All => Some("all".to_owned()),
             KillsGoOn::Named(named) => {
@@ -2111,14 +2109,15 @@ mod kills_go_on_tests {
 
     const A: u64 = 0xc10e_7d95_d826_6d2a;
     const B: u64 = 0x43fc_2af1_f709_20f1;
+    /// A program that is not one of the five left out by default.
+    const C: u64 = 0x1111_2222_3333_4444;
 
     #[test]
     fn rdna_exclusions_only_change_the_five_programs_on_an_enabled_amd_host() {
         let (policy, unread) = read_kills_go_on(Some(" RDNA-exclusions "));
         assert!(unread.is_empty());
-        assert_eq!(policy, KillsGoOn::RdnaExclusions);
+        assert_eq!(policy, KillsGoOn::ByHost);
         for hash in super::RDNA_DISCARD_PROGRAMS {
-            assert!(kills_go_on_takes(&KillsGoOn::ByHost, true, true, hash));
             assert!(!kills_go_on_takes(&policy, true, true, hash));
             assert!(kills_go_on_takes(&KillsGoOn::All, true, true, hash));
             assert!(kills_go_on_takes(&KillsGoOn::Named(vec![hash]), true, true, hash));
@@ -2142,8 +2141,9 @@ mod kills_go_on_tests {
             let (asked, unread) = read_kills_go_on(unset);
             assert_eq!(asked, KillsGoOn::ByHost, "{unset:?}");
             assert!(unread.is_empty(), "{unset:?}");
-            assert!(kills_go_on_takes(&asked, true, true, A) && kills_go_on_takes(&asked, true, true, B), "{unset:?}");
-            assert_eq!(asked.key(true).as_deref(), Some("all"), "{unset:?}");
+            assert!(!kills_go_on_takes(&asked, true, true, A) && !kills_go_on_takes(&asked, true, true, B), "{unset:?}");
+            assert!(kills_go_on_takes(&asked, true, true, C), "{unset:?}");
+            assert_eq!(asked.key(true).as_deref(), Some("rdna-exclusions"), "{unset:?}");
         }
         for off in ["0", "off", " NONE ", "false", "no"] {
             let (asked, unread) = read_kills_go_on(Some(off));
@@ -2178,7 +2178,7 @@ mod kills_go_on_tests {
         for value in [None, Some("all"), Some("0"), Some("c10e7d95d8266d2a"), Some("of")] {
             assert_eq!(key(false, value, true), None, "{value:?}");
         }
-        assert_eq!(key(true, None, true).as_deref(), Some("all"));
+        assert_eq!(key(true, None, true).as_deref(), Some("rdna-exclusions"));
         assert_eq!(key(true, Some("all"), true).as_deref(), Some("all"));
         assert_eq!(key(true, Some("0"), true), None);
         let list = key(true, Some("c10e7d95d8266d2a,0x43FC2AF1F70920F1"), true);
@@ -2220,7 +2220,7 @@ mod kills_go_on_tests {
     fn kills_go_on_takes_programs_on_an_amd_host_only() {
         for value in [None, Some("all"), Some("1"), Some("c10e7d95d8266d2a"), Some("all,c10e7d95d8266d2a")] {
             let (asked, _) = read_kills_go_on(value);
-            assert!(kills_go_on_takes(&asked, true, true, A), "{value:?}");
+            assert!(kills_go_on_takes(&asked, true, true, if value.is_none() { C } else { A }), "{value:?}");
             for default in [false, true] {
                 assert!(
                     !kills_go_on_takes(&asked, false, default, A) && !kills_go_on_takes(&asked, false, default, B),
@@ -2239,7 +2239,7 @@ mod kills_go_on_tests {
             let (asked, unread) = read_kills_go_on(Some(value));
             assert_eq!(asked, KillsGoOn::ByHost, "{value:?}");
             assert_eq!(unread, [entry], "{value:?}");
-            assert!(kills_go_on_takes(&asked, true, true, A) && !kills_go_on_takes(&asked, false, true, A), "{value:?}");
+            assert!(kills_go_on_takes(&asked, true, true, C) && !kills_go_on_takes(&asked, false, true, C), "{value:?}");
         }
         let (asked, unread) = read_kills_go_on(Some("all,Junk"));
         assert_eq!(asked, KillsGoOn::All);
