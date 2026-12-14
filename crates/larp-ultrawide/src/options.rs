@@ -2,7 +2,7 @@
 use crate::sys::dll_dir;
 
 const INI_NAME: &str = "uw-options.ini";
-const HEADER: &str = "// GTA VI ultrawide options for VIctory. Edit, save, then start the game again.
+const HEADER: &str = "// the title ultrawide options for VIctory. Edit, save, then start the game again.
 // Anything left empty (or missing) is ignored: its effect is simply not applied.
 // This file is created once; updates only add options that are missing, they never change your values.
 ";
@@ -154,9 +154,8 @@ pub struct Options {
     pub borderless: Borderless,
     /// Loading screen art zoomed to fill the screen (the game's own way) instead of fitted with bars.
     pub loading_fill: bool,
-    /// VODKA: started for its own Resolution option (a size the title does not list). VODKA sizes the back-buffer
-    /// block, the render-target heaps and the page pool itself (from that size, at stock-byte-checked sites), so
-    /// those are left alone here; only the resolution, aspect and UI patches are made.
+    /// VODKA sizes the back-buffer block, render-target heaps and page pool at stock-byte-checked sites.
+    /// Leave those sites alone for its Resolution option and for ini settings its pools cover.
     pub hosted: bool,
 }
 

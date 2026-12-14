@@ -69,7 +69,7 @@ const GLOBAL_COMP_REGISTRY: usize = 0x0abb_f3b0;
 const GLOBAL_COMP_REG_STRIDE: usize = 0x238;
 const VEH_SEAT_COMP_SLOT_OFF: usize = 0x77;
 /// Vehicle ECS component table (`0x144db6340`) & tag manager (`0x1401a2a90`, `0x144efb330`):
-/// GTA VI checks `joaat("wheelchair")` (`0xb9c8d333`) in component `0x0d` (`+0x680` bitset)
+/// the title checks `joaat("wheelchair")` (`0xb9c8d333`) in component `0x0d` (`+0x680` bitset)
 /// 21 times in its own vehicle input dispatcher (`0x1412ae4e0`) to suppress driving controls.
 const VEH_COMP_STRIDE: usize = 0x0abb_dfe4;
 const VEH_COMP_MAP: usize = 0x0abb_dff0;
@@ -387,6 +387,12 @@ fn in_play(base: usize) -> bool {
     }
 }
 
+/// Whether the supported title has a local player and gameplay input is active.
+pub(crate) fn in_world() -> bool {
+    let base = BASE.load(Ordering::Acquire);
+    base != 0 && in_play(base)
+}
+
 /// Where the local player sits (`None` on foot, out of play, or unhooked).
 pub fn seat() -> Seat {
     static LAST: AtomicU8 = AtomicU8::new(0);
@@ -468,7 +474,7 @@ unsafe fn cinematic_camera_active_in(base: usize) -> (bool, &'static str) {
     }
 }
 
-/// Whether GTA VI's vehicle Cinematic Camera (`camCinematicDirector`) or a non-gameplay
+/// Whether the title's vehicle Cinematic Camera (`camCinematicDirector`) or a non-gameplay
 /// camera director is currently active.
 pub fn is_cinematic_camera_active() -> bool {
     static LAST: AtomicBool = AtomicBool::new(false);

@@ -56,9 +56,6 @@ use crate::object::This;
 /// (checked when the title loads; with neither, the title keeps its own).
 /// `LARP_UPSCALER=off` leaves the title's own, unhooked.
 pub fn wanted() -> bool {
-    // Title startup checks this before preparing either upscaler on the host device.
-    crate::streamline::load_mfg_unlocker();
-    crate::streamline::load_dlss_int8();
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var("LARP_UPSCALER").map_or(true, |v| !v.trim().eq_ignore_ascii_case("off")))
 }
@@ -81,7 +78,6 @@ static ASKED_SCALE: AtomicU32 = AtomicU32::new(0x3F00_0000);
 static TAKEN: AtomicU64 = AtomicU64::new(NOT_TAKEN);
 const NOT_TAKEN: u64 = u64::MAX;
 const UPSCALER_SHIFT: u32 = 32;
-static RENDER_RATIO: AtomicU32 = AtomicU32::new(0);
 
 /// Why DLSS, FSR and XeSS, by their number less one, cannot answer in this run.
 static MISSING: [OnceLock<String>; 3] = [const { OnceLock::new() }; 3];
@@ -100,6 +96,20 @@ static NOT_USED: OnceLock<String> = OnceLock::new();
 
 /// Tile edge used by the title's spatial filters and sixteenth-size targets.
 const GRID: i32 = 16;
+
+/// The most tiles of [`GRID`] pixels a side of the render size has. The
+/// title's tiled lighting lists a tile as `y << 8 | x`, with nothing of `x`
+/// masked: tile 256 of a row is listed as tile 0 of another, so past pixel
+/// 4096 no tile is lit (larp #6093 / #6127).
+const MAX_TILES: i32 = 256;
+
+/// `scale`, or the largest one that keeps both sides of the render size
+/// within [`MAX_TILES`]: one scale for the two, so the picture keeps its
+/// shape.
+fn lit_scale(width: i32, height: i32, scale: f32) -> f32 {
+    let longest = width.max(height).max(1) as f32;
+    scale.min((MAX_TILES * GRID) as f32 / longest)
+}
 
 /// Whether `upscaler` can answer in this run.
 fn ready(upscaler: u32) -> bool {
@@ -143,14 +153,22 @@ static BUDGETED_OUTPUT: OnceLock<(u32, u32)> = OnceLock::new();
 
 /// Called once by the host's first settings apply after all budget patches succeed.
 pub fn render_pools_ready(width: u32, height: u32) {
-    let _ = BUDGETED_OUTPUT.set((width, height));
+    if BUDGETED_OUTPUT.set((width, height)).is_ok()
+        && TAKEN.load(Relaxed) == NOT_TAKEN && SIZES.load(Relaxed) == 0
+        && RESET_REQUEST.load(Relaxed) != 0
+        && let Some(scale) = dlss_mip_scale(selection(), None)
+    {
+        crate::mip_bias::set_scale(Some(scale));
+    }
 }
 
 /// Series S needs the enlarged pools even when the output is a stock size.
-/// Limit native mode to the output presets through 1440p.
+/// Limit native mode to the output presets through 1440p. The guard is
+/// about the render target's size and the pools behind it, not which PC
+/// upscaler answers, so FSR's native mode takes the same sizes as DLSS's.
 fn native_allowed(console: Console, upscaler: u32, output: Option<(u32, u32)>) -> bool {
     console == Console::SeriesX
-        || (upscaler == DLSS
+        || (matches!(upscaler, DLSS | FSR)
             && matches!(output, Some((1280, 720 | 800) | (1664, 936) | (1680, 1050) | (1920, 1080 | 1200) | (2560, 1440))))
 }
 
@@ -214,6 +232,10 @@ pub fn ask_scale(scale: f64) {
 /// its request is the byte at `request`.
 pub fn reset_hooked(request: usize) {
     RESET_REQUEST.store(request, Relaxed);
+    // Both upscaler hooks are installed and the title has not started.
+    if let Some(scale) = dlss_mip_scale(selection(), None) {
+        crate::mip_bias::set_scale(Some(scale));
+    }
 }
 
 /// The begin of the render thread's frames is hooked
@@ -280,7 +302,8 @@ fn taken() -> u64 {
 pub fn render_frame_begins() {
     let request = RESET_REQUEST.load(Relaxed);
     let taken = TAKEN.load(Relaxed);
-    if request != 0 && taken != NOT_TAKEN && taken != asked_for() {
+    let scale_waits = own_scale_waits(upscaler_of(taken), OWN_SCALE.load(Relaxed), OWN_TAKEN.load(Relaxed));
+    if request != 0 && taken != NOT_TAKEN && (taken != asked_for() || scale_waits) {
         // SAFETY: the title's global in its mapped image, a byte its own
         // code sets to 1 (`frame_reset_request`) and reads on its update
         // and render threads.
@@ -308,16 +331,13 @@ pub(crate) fn on() -> bool {
     upscaler() != OWN
 }
 
-/// The DLSS render-to-output width ratio. Before the title sizes its targets,
-/// use the selected scale for samplers created during startup.
-pub(crate) fn render_ratio() -> Option<f32> {
-    let selected = selection();
-    if upscaler_of(selected) != DLSS {
-        return None;
-    }
-    let measured = RENDER_RATIO.load(Relaxed);
-    let ratio = f32::from_bits(if measured == 0 { selected as u32 } else { measured });
-    (ratio.is_finite() && ratio > 0.0).then_some(ratio)
+// Tequila 94e3ef8: the first samplers can precede the first dispatch.
+// Use only the selected, available DLSS backend and replace the provisional
+// scale as soon as the title sizes its targets (including tile rounding).
+fn dlss_mip_scale(selected: u64, measured: Option<f32>) -> Option<f32> {
+    (upscaler_of(selected) == DLSS)
+        .then(|| measured.unwrap_or_else(|| f32::from_bits(selected as u32)))
+        .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
 }
 
 /// The title's frame reset is about to set its output and render size, the
@@ -325,12 +345,13 @@ pub(crate) fn render_ratio() -> Option<f32> {
 pub fn resetting() {
     SIZES.store(0, Relaxed);
     crate::slotfree::frame_reset();
+    crate::rr::reset_guides(None);
+    OWN_TAKEN.store(OWN_SCALE.load(Relaxed), Relaxed);
     let asked = asked_for();
     let active = wanted() && NOT_USED.get().is_none() && upscaler_of(asked) != OWN;
     crate::mip_bias::set_scale(active.then(|| f32::from_bits(asked as u32)));
     let was = TAKEN.swap(asked, Relaxed);
     if was != asked {
-        RENDER_RATIO.store(0, Relaxed);
         tracing::info!(
             upscaler = name(upscaler_of(asked)),
             scale = f32::from_bits(asked as u32),
@@ -363,14 +384,31 @@ pub fn render_size(width: i32, height: i32) -> (i32, i32) {
         if !SAID.swap(true, Relaxed) {
             tracing::warn!(
                 width, height, upscaler = name(upscaler_of(selected)),
-                "Series S native mode unavailable. Using Quality. DLAA requires DLSS, scale 1.0 \
+                "Series S native mode unavailable. Using Quality. Native mode needs DLSS or FSR, scale 1.0 \
                  and verified render pools at a supported output up to 2560x1440."
             );
         }
     }
+    let asked = scale;
+    scale = lit_scale(width, height, scale);
     let render = scaled_size(width, height, scale, upscaler_of(selected));
-    if width > 0 {
-        RENDER_RATIO.store((render.0 as f32 / width as f32).to_bits(), Relaxed);
+    if scale < asked {
+        static HELD: AtomicBool = AtomicBool::new(false);
+        if !HELD.swap(true, Relaxed) {
+            tracing::info!(
+                asked, scale,
+                output = format_args!("{width}x{height}"),
+                render = format_args!("{}x{}", render.0, render.1),
+                "upscaler: the render size is held to 4096 pixels a side, the most the title's tiled lighting reaches \
+                 (said once)"
+            );
+        }
+    }
+    // The size hook can be installed even if the mode hook failed.
+    if width > 0 && render.0 > 0 && NOT_USED.get().is_none()
+        && let Some(scale) = dlss_mip_scale(selected, Some(render.0 as f32 / width as f32))
+    {
+        crate::mip_bias::set_scale(Some(scale));
     }
     render
 }
@@ -385,6 +423,101 @@ fn scaled_size(width: i32, height: i32, scale: f32, backend: u32) -> (i32, i32) 
         lines.min(output / unit).max(1) * unit
     };
     (side(width), side(height))
+}
+
+/// The title's render scale as the settings set it, for its own temporal
+/// upscaler (TAA2): the numerator in the high half, the denominator in the
+/// low; 0 while the settings leave it at the title's, which is two thirds
+/// of the output whatever the scale says.
+static OWN_SCALE: AtomicU64 = AtomicU64::new(0);
+/// [`OWN_SCALE`] as the title's last frame reset took it.
+static OWN_TAKEN: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the title's own upscaler, answering, still has its sizes from
+/// another render scale than the settings ask: its frame reset is then
+/// asked for ([`render_frame_begins`]). The title's settings manager asks
+/// for one only when the value in its block changes, and the console
+/// default leaves the block as it was (1/1 to the console default changes
+/// nothing there).
+fn own_scale_waits(upscaler: u32, scale: u64, taken: u64) -> bool {
+    upscaler == OWN && scale != taken
+}
+
+/// Asks for a render size of `numerator / denominator` of the output size
+/// on the title's own upscaler, or (`None`) for the title's own two thirds.
+/// From any thread, taken at the title's next frame reset.
+pub fn ask_own_scale(ratio: Option<(u32, u32)>) {
+    let packed = match ratio {
+        Some((n, d)) if n > 0 && d > 0 && n <= d => u64::from(n) << 32 | u64::from(d),
+        _ => 0,
+    };
+    OWN_SCALE.store(packed, Relaxed);
+}
+
+/// Whether the settings ask for a render scale of the title's own upscaler
+/// (for the log: the title's own two thirds is otherwise in effect).
+pub fn own_scale_asked() -> bool {
+    OWN_SCALE.load(Relaxed) != 0
+}
+
+/// The render size and the size it resolves to for an output of `width` x
+/// `height` on the title's own upscaler, if the settings set its render
+/// scale: each render side the output's times the scale as the title works
+/// it out (`numerator * side / denominator`, rounding down), resolved to
+/// the whole output as FidelityFX's is.
+pub fn own_sizes(width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
+    own_sizes_at(OWN_SCALE.load(Relaxed), width, height)
+}
+
+fn own_sizes_at(packed: u64, width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
+    if packed == 0 || width <= 0 || height <= 0 {
+        return None;
+    }
+    let (n, d) = (i64::from((packed >> 32) as u32), i64::from(packed as u32));
+    let side = |output: i32| ((n * i64::from(output)) / d).clamp(1, i64::from(output)) as i32;
+    Some(((side(width), side(height)), (width, height)))
+}
+
+#[cfg(test)]
+mod own_scale_tests {
+    use super::{DLSS, OWN, own_scale_waits, own_sizes_at};
+
+    #[test]
+    fn a_scale_change_the_block_does_not_show_still_resets_the_frame() {
+        // 1/1 to the console default: the title's block holds 1/1 both ways.
+        assert!(own_scale_waits(OWN, 0, packed(1, 1)));
+        assert!(own_scale_waits(OWN, packed(1, 1), 0));
+        assert!(!own_scale_waits(OWN, packed(1, 1), packed(1, 1)));
+        // DLSS or FSR answering: the own upscaler's scale is not used.
+        assert!(!own_scale_waits(DLSS, packed(1, 1), 0));
+    }
+
+    fn packed(n: u64, d: u64) -> u64 {
+        n << 32 | d
+    }
+
+    #[test]
+    fn the_titles_own_two_thirds_is_kept_while_nothing_is_set() {
+        assert_eq!(own_sizes_at(0, 2560, 1440), None);
+    }
+
+    #[test]
+    fn one_to_one_renders_the_whole_output() {
+        assert_eq!(own_sizes_at(packed(1, 1), 2560, 1440), Some(((2560, 1440), (2560, 1440))));
+    }
+
+    #[test]
+    fn a_part_is_of_the_output_not_of_two_thirds_of_it() {
+        // 2/3 of 1440p, not 2/3 of the title's 1706x960.
+        assert_eq!(own_sizes_at(packed(2, 3), 2560, 1440), Some(((1706, 960), (2560, 1440))));
+        assert_eq!(own_sizes_at(packed(1, 2), 2560, 1440), Some(((1280, 720), (2560, 1440))));
+        assert_eq!(own_sizes_at(packed(29, 30), 3840, 2160), Some(((3712, 2088), (3840, 2160))));
+    }
+
+    #[test]
+    fn no_output_size_is_left_to_the_title() {
+        assert_eq!(own_sizes_at(packed(1, 1), 0, 1440), None);
+    }
 }
 
 // FidelityFX API constants (`ffx_api.h`, `ffx_upscale.h`).
@@ -609,10 +742,6 @@ pub fn rr_at_start() -> bool {
     rr_available() && asked_upscaler() == DLSS
 }
 
-pub(crate) fn evaluated_count() -> u64 {
-    EVALUATED.load(Relaxed)
-}
-
 /// NGX's calls are not thread-safe: every one goes under this.
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -769,8 +898,10 @@ fn rr_runtime_present(model: Option<&str>) -> bool {
 /// Err: why DLSS is not used.
 pub fn prepare() -> Result<String, String> {
     let _zone = larp_tracy::zone!("upscaler: prepare");
-    crate::streamline::load_dlss_int8();
     let host = crate::host::host().ok_or("no host D3D12 device")?;
+    if !larp_shader::emit::host_nvidia() {
+        return Err("DLSS requires an NVIDIA adapter".to_owned());
+    }
     let (module, core) = load_core()?;
     let init = export(module, c"NVSDK_NGX_D3D12_Init_ProjectID")?;
     let get_capability = export(module, c"NVSDK_NGX_D3D12_GetCapabilityParameters")?;
@@ -1428,11 +1559,16 @@ fn feature_request(
     }
 }
 
-#[derive(Default)]
-struct FeatureSlot {
-    feature: Option<Arc<Feature>>,
+struct FeatureSlot<T = Feature> {
+    feature: Option<Arc<T>>,
     /// A refused creation is only retried with a different request.
     refused: Option<FeatureRequest>,
+}
+
+impl<T> Default for FeatureSlot<T> {
+    fn default() -> Self {
+        Self { feature: None, refused: None }
+    }
 }
 
 fn ensure_feature(
@@ -1454,19 +1590,21 @@ fn ensure_feature(
     }) {
         return (slot.feature.clone(), false);
     }
-    let make = slot.refused != Some(request);
-    let feature = if make {
+    // A refused request can coexist with a different, prewarmed SR
+    // feature. A cache hit on the refusal must leave that fallback intact.
+    if slot.refused == Some(request) {
+        return (None, false);
+    }
+    let feature = {
         let _held = lock();
         make_feature(ngx, ctx, raw, request).map(Arc::new)
-    } else {
-        None
     };
     slot.refused = feature.is_none().then_some(request);
     let old = std::mem::replace(&mut slot.feature, feature.clone());
     // Dropping the last share calls NGX and takes its lock.
     drop(slot);
     drop(old);
-    (feature, make)
+    (feature, true)
 }
 
 fn release_idle(slot: &Mutex<FeatureSlot>) -> bool {
@@ -1484,16 +1622,26 @@ fn keep_sr_with_rr() -> bool {
     *KEEP.get_or_init(|| crate::enabled_by_default("LARP_DLSS_KEEP_SR"))
 }
 
-// A first frame rendered with RR can leave the SR slot empty until a
-// cutscene. Create that fallback once alongside the first RR feature when
-// the adapter has room. Never extend G-buffer lifetimes across scene cuts.
+// Tequila 94e3ef8: RR can first succeed well after dispatch one. Prepare
+// SR on that creation if there's room and the fallback slot is vacant.
+// Check vacancy under the same lock as creation so a concurrent SR
+// evaluation can never lose its feature or its refusal history.
+fn standby_request(rr: FeatureRequest, resident: bool, refused: Option<FeatureRequest>) -> Option<FeatureRequest> {
+    let sr = FeatureRequest { packed: None, ..rr };
+    (!resident && refused != Some(sr)).then_some(sr)
+}
+
 fn prewarm_room(budget: u64, used: u64) -> bool {
     budget >= 10 << 30 && budget.saturating_sub(used) >= 2 << 30
 }
 
-fn prewarm_sr() -> bool {
-    keep_sr_with_rr() && crate::enabled_by_default("LARP_RR_PREWARM_SR")
-        && crate::cardmem::figures().is_some_and(|m| prewarm_room(m.budget, m.used))
+// Only the feature changes on success. A prior refusal belongs to the
+// real SR request and must survive either outcome of this speculative one.
+impl<T> FeatureSlot<T> {
+    fn install_standby(&mut self, standby: &Option<Arc<T>>) {
+        debug_assert!(self.feature.is_none());
+        self.feature.clone_from(standby);
+    }
 }
 
 impl Feature {
@@ -1750,6 +1898,9 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
     let mut ran = false;
     let (title_color, title_depth, title_vectors) = (color, depth, vectors);
     let dispatch = ctx.dispatches.fetch_add(1, Relaxed) + 1;
+    if reset {
+        crate::rr::reset_guides(Some(crate::queue::presented() + 1));
+    }
     crate::list::with_state(title_list, |list, state| {
         ran = true;
         // The colour's host copy once, for the upscaler and Ray Reconstruction both.
@@ -1822,19 +1973,21 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
                 if succeeded(result) {
                     if !keep_sr_with_rr() {
                         release_idle(&ctx.feature);
-                    } else if made && dispatch == 1 && prewarm_sr() {
-                        let sr = FeatureRequest { packed: None, ..request };
-                        let (standby, created) = ensure_feature(ngx, ctx, &ctx.feature, raw, render, sr);
-                        if created {
+                    } else if made && crate::enabled_by_default("LARP_RR_PREWARM_SR") {
+                        let mut slot = ctx.feature.lock().unwrap_or_else(|e| e.into_inner());
+                        if let Some(sr) = standby_request(request, slot.feature.is_some(), slot.refused)
+                            && crate::cardmem::fresh_figures().is_some_and(|m| prewarm_room(m.budget, m.used))
+                        {
+                            let standby = {
+                                let _held = lock();
+                                make_feature(ngx, ctx, raw, sr).map(Arc::new)
+                            };
+                            // A speculative failure must not poison a real SR request.
+                            slot.install_standby(&standby);
+                            drop(slot);
                             state.after_foreign(list);
-                        }
-                        if let Some(standby) = standby {
-                            list.hold(Box::new(standby));
-                        } else if created {
-                            // A speculative failure must not prevent a later real SR request.
-                            let mut slot = ctx.feature.lock().unwrap_or_else(|e| e.into_inner());
-                            if slot.refused == Some(sr) {
-                                slot.refused = None;
+                            if let Some(feature) = standby {
+                                list.hold(Box::new(feature));
                             }
                         }
                     }
@@ -1985,9 +2138,43 @@ pub(crate) fn report(frames: f64) {
 #[cfg(test)]
 mod tests {
     use super::{
-        Console, DLSS, FSR, OWN, QUALITY, XESS, feature_request, scaled_size, native_allowed, perf_quality,
-        resolved_scale, sanitize_pre_exposure,
+        Console, DLSS, FSR, GRID, MAX_TILES, OWN, QUALITY, XESS, feature_request, lit_scale, scaled_size,
+        native_allowed, perf_quality, resolved_scale, sanitize_pre_exposure,
     };
+
+    fn rendered(width: i32, height: i32, scale: f32, backend: u32) -> (i32, i32) {
+        scaled_size(width, height, lit_scale(width, height, scale), backend)
+    }
+
+    #[test]
+    fn a_render_size_stays_within_the_tiles_the_lighting_lists() {
+        // larp #6093: native at 5120x1440 was dark right of x = 4096.
+        assert_eq!(rendered(5120, 1440, 1.0, FSR), (4096, 1152));
+        assert_eq!(rendered(5120, 1440, 1.0, DLSS), (4096, 1152));
+        assert_eq!(rendered(5120, 2880, 1.0, FSR), (4096, 2304));
+        for backend in [DLSS, FSR, XESS] {
+            for (width, height) in [(5120, 1440), (5120, 2160), (5120, 2880), (7680, 2160), (7680, 4320), (2160, 5120)] {
+                for scale in [1.0, 0.95, 0.9, 0.81, 0.8, 0.77, 0.58, 1.0 / 3.0] {
+                    let (w, h) = rendered(width, height, scale, backend);
+                    let tile = [(w - 1) / GRID, (h - 1) / GRID];
+                    assert!(tile.iter().all(|&t| t < MAX_TILES), "{width}x{height} at {scale}: {w}x{h}");
+                    let listed = tile[1] << 8 | tile[0];
+                    assert_eq!([listed & 0xff, listed >> 8], tile);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_render_size_the_lighting_reaches_is_the_one_asked_for() {
+        for (width, height) in [(1920, 1080), (2560, 1440), (3440, 1440), (3840, 2160)] {
+            for scale in [1.0, 0.9, 0.77, 0.5] {
+                assert_eq!(lit_scale(width, height, scale), scale);
+            }
+        }
+        assert_eq!(rendered(3840, 2160, 1.0, DLSS), (3840, 2160));
+        assert_eq!(rendered(3440, 1440, 0.9, FSR), scaled_size(3440, 1440, 0.9, FSR));
+    }
 
     #[test]
     fn aligned_dlss_sizes_and_ngx_modes_do_not_depend_on_capacity() {
@@ -2032,18 +2219,21 @@ mod tests {
     }
 
     #[test]
-    fn series_s_native_requires_checked_pools_dlss_and_an_exact_supported_output() {
+    fn series_s_native_requires_checked_pools_a_pc_upscaler_and_an_exact_supported_output() {
         let s = Console::SeriesS;
         for (w, h) in [(1280, 720), (1280, 800), (1664, 936), (1680, 1050), (1920, 1080), (1920, 1200), (2560, 1440)] {
             assert_eq!(resolved_scale(1.0, s, DLSS, Some((w, h))), 1.0);
+            assert_eq!(resolved_scale(1.0, s, FSR, Some((w, h))), 1.0);
             assert_eq!(scaled_size(w as i32, h as i32, 1.0, DLSS), (w as i32, h as i32));
         }
         for output in [None, Some((0, 0)), Some((2560, 1600)), Some((3840, 2160))] {
             assert!(!native_allowed(s, DLSS, output));
+            assert!(!native_allowed(s, FSR, output));
             assert_eq!(resolved_scale(1.0, s, DLSS, output), QUALITY);
+            assert_eq!(resolved_scale(1.0, s, FSR, output), QUALITY);
         }
         let ok = Some((1280, 720));
-        for backend in [OWN, FSR, XESS] {
+        for backend in [OWN, XESS] {
             assert_eq!(resolved_scale(1.0, s, backend, ok), QUALITY);
         }
         for scale in [0.98, 0.99] {
@@ -2066,6 +2256,42 @@ mod tests {
         for budget in [None, Some((1280, 800))] {
             let request = feature_request(Console::SeriesS, budget, output, output, output, false);
             assert_eq!(request.quality, 2);
+        }
+    }
+
+    #[test]
+    fn early_mip_scale_tracks_only_dlss_then_uses_the_aligned_width() {
+        let selected = |backend: u32| (u64::from(backend) << super::UPSCALER_SHIFT) | u64::from(QUALITY.to_bits());
+        assert_eq!(super::dlss_mip_scale(selected(DLSS), None), Some(QUALITY));
+        let measured = 848.0 / 1280.0;
+        assert_eq!(super::dlss_mip_scale(selected(DLSS), Some(measured)), Some(measured));
+        for invalid in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(super::dlss_mip_scale(selected(DLSS), Some(invalid)), None);
+        }
+        for backend in [OWN, FSR, XESS] {
+            assert_eq!(super::dlss_mip_scale(selected(backend), None), None);
+            assert_eq!(super::dlss_mip_scale(selected(backend), Some(measured)), None);
+        }
+    }
+
+    #[test]
+    fn late_rr_creation_only_prepares_a_vacant_non_refused_sr_request() {
+        let output = [1920, 1080];
+        let sr = feature_request(Console::SeriesX, None, output, [1280, 720], output, true);
+        for packed in [true, false] {
+            let rr = super::FeatureRequest { packed: Some(packed), ..sr };
+            assert!(super::standby_request(rr, false, None) == Some(sr));
+            assert!(super::standby_request(rr, true, None).is_none());
+            assert!(super::standby_request(rr, false, Some(sr)).is_none());
+            let other = super::FeatureRequest { quality: 0, ..sr };
+            let refused = Some(other);
+            assert!(super::standby_request(rr, false, refused) == Some(sr));
+            let mut slot = super::FeatureSlot { feature: None, refused };
+            slot.install_standby(&None);
+            assert!(slot.feature.is_none() && slot.refused == refused);
+            slot.install_standby(&Some(std::sync::Arc::new(sr)));
+            assert!(slot.feature.as_deref() == Some(&sr));
+            assert!(super::standby_request(other, false, slot.refused).is_none());
         }
     }
 

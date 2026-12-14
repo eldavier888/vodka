@@ -21,6 +21,7 @@ pub mod framewaits;
 #[cfg(feature = "aftermath")]
 mod aftermath;
 mod allocators;
+mod ambient;
 mod askwhy;
 mod texheap;
 mod barriers;
@@ -30,6 +31,7 @@ pub mod nvprofile;
 mod pix;
 mod made;
 mod heaps;
+mod refill;
 mod sparse;
 pub mod cardmem;
 mod hostmem;
@@ -91,6 +93,8 @@ mod formatviews;
 mod halves;
 mod host;
 mod indirect;
+mod meshemu;
+mod mvfg;
 pub mod list;
 #[cfg(feature = "diagnostics")]
 mod loopreport;
@@ -131,7 +135,8 @@ mod pickwatch;
 mod texlevels;
 mod texture;
 mod titleviews;
-mod planes;
+pub mod planes;
+mod hudless;
 mod stall;
 pub mod streamed;
 pub mod tablefill;
@@ -143,9 +148,9 @@ pub mod wcdemand;
 mod writers;
 
 pub use host::{
-    alt_enter, ask_display_mode, display_mode_status, on_background_thread, on_every_report,
-    on_failure, on_frame_thread, set_frame_threads,
-    on_report, on_window_input, window_input,
+    alt_enter, ask_display_mode, closes_game_window, display_mode_status, on_background_thread,
+    on_every_report, on_failure, on_frame_thread, on_report, on_window_gone, on_window_input,
+    set_frame_threads, window_input,
 };
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;

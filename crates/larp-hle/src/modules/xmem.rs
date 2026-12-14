@@ -37,6 +37,33 @@ const MIB: usize = 1 << 20;
 /// Standard memory the title has handed to the system.
 static TRANSFERRED: AtomicUsize = AtomicUsize::new(0);
 
+/// The layout of every live `XMemAllocDefault` block, by the user pointer
+/// handed out: the trusted record a free is checked against (the header
+/// below the pointer is the title's to corrupt and proves nothing).
+static REGISTRY: LazyLock<Mutex<HashMap<usize, Layout>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Records `user`'s layout in `registry`, reserving room for the entry
+/// first, under the same lock acquisition: `false` (nothing recorded) when
+/// the reserve fails. Reserving fallibly matters because this runs inside
+/// `XMemAllocDefault`, an `extern "system"` allocator: an infallible
+/// `insert` that had to grow the map under memory pressure would abort
+/// across that boundary instead of letting the caller return null.
+fn register_block(
+    registry: &Mutex<HashMap<usize, Layout>>,
+    user: usize,
+    layout: Layout,
+    reserve: impl FnOnce(&mut HashMap<usize, Layout>) -> Result<(), std::collections::TryReserveError>,
+) -> bool {
+    let mut registry = registry.lock().unwrap_or_else(|e| e.into_inner());
+    if reserve(&mut registry).is_err() {
+        return false;
+    }
+    // Cannot allocate: the reserve above made room for this entry while
+    // holding this same lock.
+    registry.insert(user, layout);
+    true
+}
+
 // Console additions to the host's flags.
 /// 2 MiB pages; the host reads this bit as large pages, which need a
 /// privilege.
@@ -226,13 +253,27 @@ fn layout(size: usize, attributes: u64) -> Option<Layout> {
     Layout::from_size_align(size.checked_add(align)?, align).ok()
 }
 
+/// The layout a header `[size, align]` at a free must describe, if one
+/// [`layout`] could have written: an alignment it can produce (a power of
+/// two, 16 up to 2^31), a size holding that alignment, and a layout the
+/// allocator accepts. A header failing this is not ours (a mismatched or
+/// foreign free), and its size and alignment are not trusted for the
+/// deallocation (larp #4929; upstream now keeps a locked registry of live
+/// blocks instead, which this fork does not take for its cost per call).
+fn header_layout(size: usize, align: usize) -> Option<Layout> {
+    if !align.is_power_of_two() || !(16..=(1usize << 31)).contains(&align) || size < align {
+        return None;
+    }
+    Layout::from_size_align(size, align).ok()
+}
+
 type AllocRoutine = extern "system" fn(usize, u64) -> *mut c_void;
 type FreeRoutine = extern "system" fn(*mut c_void, u64);
 
 /// The allocation and free routines the title's exe exports as
 /// `__XMemAllocationHooks__` (the title does): `XMemAlloc` and
 /// `XMemFree` call them, for the title's own calls and its middleware's;
-/// the `…Default` exports do not.
+/// the `â€¦Default` exports do not.
 fn hooks() -> [usize; 2] {
     static AT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     let at = match AT.get() {
@@ -295,6 +336,19 @@ pub extern "system" fn XMemAllocDefault(size: usize, attributes: u64) -> *mut c_
             PAGE_READWRITE,
         );
     }
+    alloc_default(size, attributes, |user, layout| {
+        register_block(&REGISTRY, user, layout, |registry| registry.try_reserve(1))
+    })
+}
+
+/// Allocates one non-32-bit block and records it through `register`
+/// (injected so a registration failure is testable without forcing a real
+/// one). When registration fails, the block is given back and null returned.
+fn alloc_default(
+    size: usize,
+    attributes: u64,
+    register: impl FnOnce(usize, Layout) -> bool,
+) -> *mut c_void {
     let Some(layout) = layout(size, attributes) else {
         return std::ptr::null_mut();
     };
@@ -309,13 +363,21 @@ pub extern "system" fn XMemAllocDefault(size: usize, attributes: u64) -> *mut c_
     }
     // SAFETY: the block holds the alignment (at least the header) and then
     // `size` bytes.
+    let user = unsafe { block.add(layout.align()) };
+    // SAFETY: the aligned prefix has room for both words. Initialize it
+    // before making the block visible to a concurrent free.
     unsafe {
-        let user = block.add(layout.align());
         user.sub(HEADER)
             .cast::<[usize; 2]>()
             .write([layout.size(), layout.align()]);
-        user.cast()
     }
+    if !register(user as usize, layout) {
+        // SAFETY: `block` came from `alloc(layout)` above and was never
+        // published.
+        unsafe { dealloc(block, layout) };
+        return std::ptr::null_mut();
+    }
+    user.cast()
 }
 
 /// Frees what [`XMemAllocDefault`] returned, given the same attributes.
@@ -323,20 +385,20 @@ pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
     if address.is_null() {
         return;
     }
-    // SAFETY: the address came from `XMemAlloc` with these attributes: a
-    // whole reservation, or a header-prefixed block.
-    unsafe {
-        if attributes & ALLOC_32BIT != 0 {
-            VirtualFree(address, 0, MEM_RELEASE);
-            return;
-        }
-        let user = address.cast::<u8>();
-        let [size, align] = user.sub(HEADER).cast::<[usize; 2]>().read();
-        dealloc(
-            user.sub(align),
-            Layout::from_size_align_unchecked(size, align),
-        );
+    if attributes & ALLOC_32BIT != 0 {
+        // SAFETY: the 32-bit path allocates a whole virtual reservation.
+        unsafe { VirtualFree(address, 0, MEM_RELEASE) };
+        return;
     }
+    // A plausible but altered header could select the wrong base. Only
+    // the exact pointer registered at allocation can claim the layout.
+    let layout = REGISTRY.lock().unwrap_or_else(|e| e.into_inner()).remove(&(address as usize));
+    let Some(layout) = layout else {
+        tracing::warn!("xmem: ignoring free of unknown block {address:p}");
+        return;
+    };
+    // SAFETY: removing the live entry claims this allocation exactly once.
+    unsafe { dealloc(address.cast::<u8>().sub(layout.align()), layout) };
 }
 
 /// A retail console has no tools memory.
@@ -350,6 +412,14 @@ pub extern "system" fn XMemIsToolsMemAvailable() -> BOOL {
 // mapping is a view of consecutive slices in place of a host placeholder.
 
 const PAGE: usize = 64 << 10;
+
+fn physical_mapping_size(n: usize) -> Option<usize> {
+    n.checked_mul(PAGE)
+}
+
+fn physical_mapping_end(base: usize, n: usize) -> Option<usize> {
+    physical_mapping_size(n).and_then(|size| base.checked_add(size))
+}
 
 /// A section, and which of its pages are committed (a bit each, in order;
 /// `commit`; all of them from the start in a section committed whole): once
@@ -736,6 +806,10 @@ pub extern "system" fn XMemMapPhysicalPages(
     pages: *const usize,
 ) -> *mut c_void {
     let base = address as usize;
+    let Some(end) = physical_mapping_end(base, n) else {
+        return std::ptr::null_mut();
+    };
+    let size = end - base;
     #[cfg(feature = "diagnostics")]
     count_change(n, !pages.is_null());
     let mut physical = physical();
@@ -771,10 +845,10 @@ pub extern "system" fn XMemMapPhysicalPages(
     // the range again; go on if it lies inside the range waited for, else
     // wait again over the union of the two. The lock order is then the
     // spans' wait before the table, never the table and then the wait.
-    let (from, to) = reach(&physical, base, n * PAGE);
+    let (from, to) = reach(&physical, base, end - base);
     let (from, to) = if pages.is_null() { (from, to) } else { joins(&physical, from, to) };
     let _changing = larp_gpu::title_memory_remapping(from, to - from);
-    unmap(&mut physical, base, n * PAGE);
+    unmap(&mut physical, base, size);
     if pages.is_null() {
         return address;
     }
@@ -925,7 +999,11 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
         };
         let clear = |i: usize| pages.is_none_or(|p| p[i] == 0);
         let runs = (0..n)
-            .filter(|&i| i == 0 || addresses[i] as usize != addresses[i - 1] as usize + PAGE || clear(i) != clear(i - 1))
+            .filter(|&i| {
+                i == 0
+                    || physical_mapping_end(addresses[i - 1] as usize, 1) != Some(addresses[i] as usize)
+                    || clear(i) != clear(i - 1)
+            })
             .count();
         larp_gpu::mapping_note(0, 1);
         larp_gpu::mapping_note(1, n as u64);
@@ -969,7 +1047,7 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
         let mut run = 1;
         while i + run < n
             && !shown[i + run]
-            && address(i + run) as usize == address(i) as usize + run * PAGE
+            && physical_mapping_end(address(i) as usize, run) == Some(address(i + run) as usize)
             && clear(i + run) == clear(i)
         {
             run += 1;
@@ -1622,5 +1700,81 @@ mod placeholder_tests {
         assert!(!known.ends(4 * PAGE) && !known.ends(5 * PAGE) && !known.ends(7 * PAGE));
         known.one(6 * PAGE, PAGE);
         assert!(known.starts(6 * PAGE) && known.ends(6 * PAGE) && known.ends(7 * PAGE));
+    }
+
+    /// A free whose header no allocation wrote frees nothing (larp #4929).
+    #[test]
+    fn a_free_with_a_foreign_header_is_refused() {
+        assert!(super::header_layout(1016, 16).is_some());
+        assert!(super::header_layout(1016, 24).is_none(), "not a power of two");
+        assert!(super::header_layout(1016, 8).is_none(), "below the header's alignment");
+        assert!(super::header_layout(8, 16).is_none(), "smaller than its alignment");
+        assert!(super::header_layout(usize::MAX, 1 << 31).is_none(), "no valid layout");
+        let block = XMemAllocDefault(1000, 0);
+        assert!(!block.is_null());
+        XMemFreeDefault(block, 0);
+        // A forged header: freeing it must not reach the allocator.
+        let mut fake = [0usize; 4];
+        fake[0] = 24;
+        fake[1] = 24;
+        XMemFreeDefault(fake[2..].as_mut_ptr().cast(), 0);
+    }
+}
+
+#[cfg(test)]
+mod default_allocator_tests {
+    use super::*;
+
+    // After a free the heap may immediately reuse that address in another test.
+    static ALLOC_TEST: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn a_free_that_names_no_live_block_frees_nothing() {
+        let _guard = ALLOC_TEST.lock().unwrap();
+        let block = XMemAllocDefault(1000, 0);
+        assert!(!block.is_null());
+        assert!(REGISTRY.lock().unwrap().contains_key(&(block as usize)));
+        // Interior and foreign pointers free nothing and keep the live entry.
+        XMemFreeDefault((block as *const u8).wrapping_add(8) as *mut _, 0);
+        XMemFreeDefault(0x1_0000usize as *mut _, 0);
+        assert!(REGISTRY.lock().unwrap().contains_key(&(block as usize)));
+        // The real free removes it; a second free is a no-op.
+        XMemFreeDefault(block, 0);
+        assert!(!REGISTRY.lock().unwrap().contains_key(&(block as usize)));
+        XMemFreeDefault(block, 0);
+    }
+
+    #[test]
+    fn a_forged_header_does_not_change_the_free() {
+        let _guard = ALLOC_TEST.lock().unwrap();
+        let block = XMemAllocDefault(1000, 0);
+        assert!(!block.is_null());
+        // SAFETY: this test owns the block and its two-word prefix.
+        unsafe {
+            (block as *mut u8)
+                .sub(HEADER)
+                .cast::<[usize; 2]>()
+                .write([2048, 32]);
+        }
+        XMemFreeDefault(block, 0);
+        assert!(!REGISTRY.lock().unwrap().contains_key(&(block as usize)));
+    }
+
+    #[test]
+    fn a_failed_registry_reserve_records_nothing() {
+        let registry = Mutex::new(HashMap::new());
+        let layout = layout(1000, 0).expect("a plain block's layout");
+        let failed = register_block(&registry, 42, layout, |map| map.try_reserve(usize::MAX));
+        assert!(!failed, "an impossible reserve fails");
+        assert!(registry.lock().unwrap().is_empty(), "nothing is recorded on failure");
+        let recorded = register_block(&registry, 42, layout, |map| map.try_reserve(1));
+        assert!(recorded);
+        assert_eq!(registry.lock().unwrap().get(&42), Some(&layout));
+    }
+
+    #[test]
+    fn an_allocation_whose_registration_fails_is_null() {
+        let block = alloc_default(1000, 0, |_, _| false);
+        assert!(block.is_null());
     }
 }

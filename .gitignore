@@ -11,7 +11,11 @@ node_modules/
 *.part
 *.zip
 *.dll
+!third-party/agility/*.dll
+!third-party/meshemu/d3d12.dll
+!third-party/meshemu/meshemu/tools/*.dll
 *.exe
+!third-party/meshemu/meshemu/tools/*.exe
 *.pdb
 *.dmp
 *.mdmp
@@ -33,3 +37,4 @@ node_modules/
 /logs/
 /saves/
 /storage/
+game-path.txt

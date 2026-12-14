@@ -1,0 +1,106 @@
+name: Port candidate
+description: Propose a fix ported from another larp/VODKA fork, with its provenance and test evidence.
+title: "[Port] "
+labels: ["port"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when you want a port reviewed, staged or cross-checked. Read
+        [AGENTS.md](https://github.com/CheatoOfficial/pascalvodka/blob/main/AGENTS.md) for the branch and
+        evidence rules. **Source only** — a diff and a description, never a binary.
+
+  - type: input
+    id: upstream
+    attributes:
+      label: Upstream repository
+      placeholder: larpcity/larp
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: Commit or PR
+      placeholder: eab552ed (#6164)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: licence
+    attributes:
+      label: Licence of the source
+      options:
+        - GPL-3.0-or-later (same as this project)
+        - GPL-3.0 compatible
+        - Permissive (MIT / Apache-2.0 / BSD)
+        - Unclear — please advise
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What the fix does and why it matters for this fork
+      description: Say which hardware or symptom it targets, and whether it can affect a card that does not have that hardware.
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Files touched and conflicts encountered
+      description: List the upstream files, the files they map to here, and any conflict you resolved by hand.
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests and build result
+      description: Exact commands and the result. If a test was not taken (for example upstream's test needs a helper this fork lacks), say so.
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: In-game result on real hardware
+      description: Baseline commit and candidate commit, same spot, same settings. fps, device removal, shadow forms loaded, draws dropped. Say which card and driver.
+      placeholder: |
+        GTX 1080 Ti, 582.66
+        Baseline 0.7.7: 19.4 base / 58 shown, 0 device removal
+        Candidate: 19.6 base / 59 shown, 0 device removal
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which validation stage is this at?
+      options:
+        - Candidate — tested on my hardware only
+        - Hardware tested — baseline and candidate compared
+        - Cross-checked — a second person or agent reviewed the evidence
+        - Ready for final validation — rollback build identified
+    validations:
+      required: true
+
+  - type: input
+    id: ai
+    attributes:
+      label: AI assistance used (optional)
+      description: Harness, model as displayed, and what it helped with. No account names, keys or raw prompts.
+      placeholder: Codex · GPT-6.2 · located the upstream commit and drafted the patch
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This is a source diff with upstream credit and licence intact.
+          required: true
+        - label: It is on its own branch off main (or the current port branch), and nothing is on main.
+          required: true
+        - label: I have not attached any game files, extracted assets or proprietary binaries.
+          required: true

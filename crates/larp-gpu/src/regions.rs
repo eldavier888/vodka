@@ -908,6 +908,17 @@ pub(crate) fn touches_taken(at: usize, len: usize) -> bool {
     OWNED.touches_taken(at, len)
 }
 
+/// Holds off ownership changes during a diagnostic preview of CPU bytes.
+#[cfg(any(feature = "diagnostics", test))]
+pub(crate) fn guard_untaken(at: usize, len: usize) -> Option<impl Drop> {
+    let end = at.checked_add(len)?;
+    let owned = owned_map();
+    if meeting(&owned.map, at, end).any(|(_, _, owner)| owner == Owner::Taken) {
+        return None;
+    }
+    Some(owned)
+}
+
 /// Whether all of `[at, at + len)` lies in one taken buffer.
 #[inline]
 pub(crate) fn in_taken(at: usize, len: usize) -> bool {
@@ -969,6 +980,14 @@ pub(crate) fn taken_now() -> [u64; 2] {
 /// The alias pool's reservations now: (start, end).
 pub(crate) fn pool_ranges() -> Vec<(usize, usize)> {
     OWNED.pool_ranges()
+}
+
+/// The alias pool's placement count and its reservations, read together
+/// under the reservations' lock ([`own`] changes both under it).
+pub(crate) fn pool_snapshot() -> (u64, Vec<(usize, usize)>) {
+    let owned = owned_map();
+    let ranges = owned.map.iter().filter(|(_, v)| v.1 == Owner::Pool).map(|(&base, v)| (base, v.0)).collect();
+    (POOL_PLACEMENTS.load(Relaxed), ranges)
 }
 
 /// The alias pool's reservations the title has made ([`own`]): one for each
@@ -1263,6 +1282,12 @@ fn own(base: usize, len: usize, kind: u32, flags: u64, protect: u32, title_place
     if changed {
         owned.recompute_bounds();
         OWNED.fast.publish(&owned);
+    }
+    drop(owned);
+    // Under no lock of ours: `crate::poolheap` takes its own, then this
+    // module's (its lock order).
+    if changed || (kind, flags, protect) == POOL {
+        crate::poolheap::prune_layouts();
     }
 }
 

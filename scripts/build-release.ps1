@@ -36,6 +36,11 @@ if ($Help) {
     return
 }
 
+# Empty CARGO_* variables are inherited from some shells and make cargo fail to parse its
+# profile configuration. Treat them as unset for this build.
+Get-ChildItem Env: | Where-Object { $_.Name -like 'CARGO_*' -and [string]::IsNullOrEmpty($_.Value) } |
+    ForEach-Object { Remove-Item -LiteralPath "Env:$($_.Name)" -ErrorAction SilentlyContinue }
+
 function Find-Dxc {
     if ($env:DXC) {
         $command = Get-Command -Name $env:DXC -CommandType Application -ErrorAction SilentlyContinue |
@@ -124,7 +129,14 @@ function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     } finally {
         Pop-Location
         foreach ($name in $previous.Keys) {
-            [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
+            # An inherited empty value is absence, not a setting: leaving it in place makes cargo
+            # fail ("environment variable CARGO_PROFILE_RELEASE" / "cannot parse integer from
+            # empty string") on the next step that does not set it.
+            if ([string]::IsNullOrEmpty($previous[$name])) {
+                Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+            } else {
+                [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process')
+            }
         }
     }
 }
@@ -237,6 +249,9 @@ $shaderOutput = Join-Path $repo 'target\shader-replace'
 # Exclude shaders listed in RETIRED (crates/larp-gpu/src/shader_replace.rs) so clean installs
 # do not ship unused graphics-stage replacements or log "is retired" lines on boot (#227).
 $shaderReplaceRs = Get-Content -Raw (Join-Path $repo 'crates\larp-gpu\src\shader_replace.rs')
+# Upstream moved the list into an included file; read it there when it is.
+$retiredFile = Join-Path $repo 'crates\larp-gpu\src\retired_shaders.rs'
+if (Test-Path $retiredFile) { $shaderReplaceRs = Get-Content -Raw $retiredFile }
 # Fail closed if the Rust format changes, even if some entries still look valid.
 $retiredBlocks = [regex]::Matches(($shaderReplaceRs -replace '(?m)//.*$', ''),
     '(?ms)^[ \t]*const RETIRED:\s*&\[&str\]\s*=\s*&\[(.*?)\];')
@@ -278,6 +293,19 @@ $shaderFiles = foreach ($source in $sources) {
         throw "Shader metadata '$path' differs from its source. Rebuild before packaging."
     }
     $output
+    # The miss form (<hash>.<stage>.miss.dxil, build.rs: sources naming LARP_RT_MISS), used on
+    # cards below ray-tracing tier 1.1.
+    if ($source.Extension -eq '.hlsl') {
+        $missPath = Join-Path $shaderOutput ([IO.Path]::ChangeExtension($source.Name, '.miss.dxil'))
+        if (Test-Path -LiteralPath $missPath -PathType Leaf) {
+            $miss = Get-Item -LiteralPath $missPath
+            if ($miss.Length -lt 32 -or $miss.LastWriteTimeUtc -lt $source.LastWriteTimeUtc -or
+                ($latestInclude -and $miss.LastWriteTimeUtc -lt $latestInclude.LastWriteTimeUtc)) {
+                throw "Shader output '$missPath' is incomplete or stale. Rebuild before packaging."
+            }
+            $miss
+        }
+    }
 }
 
 
@@ -291,20 +319,46 @@ $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 $makensis = if (-not $SkipInstaller) { Find-Makensis } else { $null }
 
-$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
-$subfolders = @{
-    'scripts' = '^get-runtimes\.ps1$'
-    'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS)\.txt$'
-    'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface)$'
-}
+$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CREDITS.md', 'CHANGELOG.md', 'Run-Pascal.cmd', 'Install.cmd', 'd3d12.dll', 'ambient-live.txt', 'ambient-live-defaut.txt')
 $copies = [ordered]@{
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
+    'CREDITS.md' = 'CREDITS.md'
     'CHANGELOG.md' = 'CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
+    'scripts/check-install.ps1' = 'scripts\check-install.ps1'
+    'scripts/import-game.ps1' = 'scripts\import-game.ps1'
+    'Run-Pascal.cmd' = 'Run-Pascal.cmd'
+    'Install.cmd' = 'Install.cmd'
+    'ambient-live.txt' = 'ambient-live.txt'
+    'ambient-live-defaut.txt' = 'ambient-live-defaut.txt'
+    'scripts/install.ps1' = 'scripts\install.ps1'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\larp-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\larp-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\larp-ultrawide\CREDITS.txt'
+    # The mesh proxy goes BESIDE the exe: larp-gpu loads it as
+    # `<exe folder>\d3d12.dll` (meshemu.rs, `export`), not from a bin\ folder.
+    'd3d12.dll' = 'third-party\meshemu\d3d12.dll'
+    # The Agility runtime: enhanced barriers on Windows 10 and older Win11.
+    'D3D12/D3D12Core.dll' = 'third-party\agility\D3D12Core.dll'
+    'D3D12/d3d12SDKLayers.dll' = 'third-party\agility\d3d12SDKLayers.dll'
+    'D3D12/README.md' = 'third-party\agility\README.md'
+}
+# The patch's own folder sits beside the exe too: its skip lists, corner list
+# and the converter it runs. Its dump\ is a cache and its *.log are noise.
+$meshemuSrc = Join-Path $repo 'third-party\meshemu\meshemu'
+# The proxy looks for `tools\meshemu-conv.exe` next to itself; ship that copy
+# as well as `meshemu\tools\` so either layout works.
+foreach ($tool in @('meshemu-conv.exe', 'dxcompiler.dll', 'meshemu-conv-licenses.txt')) {
+    $copies['tools/' + $tool] = 'third-party\meshemu\meshemu\tools\' + $tool
+}
+if (Test-Path -LiteralPath $meshemuSrc) {
+    foreach ($file in Get-ChildItem -LiteralPath $meshemuSrc -Recurse -File) {
+        if ($file.Name -in @('convert.log', 'meshemu.log')) { continue }
+        if ($file.FullName -match '\\dump\\') { continue }
+        $rel = $file.FullName.Substring($meshemuSrc.Length + 1).Replace('\', '/')
+        $copies['meshemu/' + $rel] = 'third-party\meshemu\meshemu\' + $rel.Replace('/', '\')
+    }
 }
 
 # A release folder where someone installed runtimes or copied personal data is in use.
@@ -314,18 +368,17 @@ if (Test-Path -LiteralPath $release) {
         ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         throw "Expected a normal release folder at '$release'."
     }
-    foreach ($item in Get-ChildItem -LiteralPath $release -Force) {
+    $allowed = @{}
+    foreach ($name in $copies.Keys) { $allowed[$name] = $true }
+    foreach ($name in $rootFiles) { $allowed[$name] = $true }
+    foreach ($shader in $shaderFiles) { $allowed["shader-replace/$($shader.Name)"] = $true }
+    foreach ($item in Get-ChildItem -LiteralPath $release -Recurse -Force) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             throw "Move '$($item.FullName)' out of the release folder before rebuilding."
         }
-        if ($item.PSIsContainer -and $subfolders.ContainsKey($item.Name)) {
-            foreach ($file in Get-ChildItem -LiteralPath $item.FullName -Force) {
-                if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                    $file.Name -notmatch $subfolders[$item.Name]) {
-                    throw "Move '$($file.FullName)' out of the release folder before rebuilding."
-                }
-            }
-        } elseif ($item.PSIsContainer -or $item.Name -notin $rootFiles) {
+        if ($item.PSIsContainer) { continue }
+        $rel = $item.FullName.Substring($release.Length + 1).Replace('\', '/')
+        if (-not $allowed.ContainsKey($rel)) {
             throw "Move '$($item.FullName)' out of the release folder before rebuilding."
         }
     }
@@ -333,14 +386,15 @@ if (Test-Path -LiteralPath $release) {
 
 try {
     New-Item -ItemType Directory -Path $payload -Force | Out-Null
-    foreach ($folder in $subfolders.Keys) {
-        New-Item -ItemType Directory -Path (Join-Path $payload $folder) | Out-Null
-    }
     Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'vodka.exe')
     Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'vodka-launcher.exe')
     foreach ($name in $copies.Keys) {
-        Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
+        $dest = Join-Path $payload $name
+        $parent = Split-Path -Parent $dest
+        if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
+        Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination $dest
     }
+    New-Item -ItemType Directory -Path (Join-Path $payload 'shader-replace') -Force | Out-Null
     foreach ($shader in $shaderFiles) {
         Copy-Item -LiteralPath $shader.FullName -Destination (Join-Path $payload 'shader-replace')
     }

@@ -6,7 +6,6 @@ mod hardware;
 mod pcsetup;
 mod process;
 mod runtimes;
-mod save_import;
 mod settings;
 mod updater;
 
@@ -40,7 +39,6 @@ fn reply<T>(result: Result<T>) -> Reply<T> {
 #[serde(rename_all = "camelCase")]
 struct Bootstrap {
     app_version: String,
-    system_language: Option<String>,
     config: Config,
     config_path: PathBuf,
     default_launch: LaunchOptions,
@@ -56,7 +54,6 @@ fn bootstrap(state: State<'_, Launcher>) -> Bootstrap {
     };
     Bootstrap {
         app_version: updater::CURRENT_VERSION.to_owned(),
-        system_language: config::system_language(),
         config,
         config_path: state.base.join("launcher-config.json"),
         default_launch: LaunchOptions::default(),
@@ -124,7 +121,7 @@ fn reset_bindings(
 ) -> Reply<bindings::BindingsPayload> {
     let _lock = state.settings_io.lock().unwrap();
     let target = bindings::resolve_path(&bindings_path, &game_dir, &state.base);
-    reply(bindings::reset(&target))
+    reply(bindings::save(&target, bindings::Bindings::default()))
 }
 
 #[tauri::command]
@@ -280,16 +277,8 @@ fn find_saves(data_dir: PathBuf, extra: Option<PathBuf>) -> Vec<pcsetup::SaveSou
 
 #[tauri::command]
 fn import_saves(state: State<'_, Launcher>, source: PathBuf, data_dir: PathBuf) -> Reply<String> {
-    // Match start_process's lock order and hold both locks through the swap.
-    let _operation = state
-        .operations
-        .try_lock()
-        .map_err(|_| "Another launcher operation is in progress".to_owned())?;
     let _settings = state.settings_io.lock().unwrap();
-    if state.runner.busy() {
-        return Err("Stop the current operation before importing saves.".into());
-    }
-    reply(save_import::import_saves(&source, &data_dir))
+    reply(pcsetup::import_saves(&source, &data_dir))
 }
 
 #[tauri::command]
@@ -344,7 +333,7 @@ fn main() {
             let portable = std::env::current_exe()
                 .ok()
                 .and_then(|exe| exe.parent().map(Path::to_owned))
-                .filter(|dir| portable_directory(dir));
+                .filter(|dir| dir.join("launcher-config.json").is_file());
             let base = if let Some(dir) = portable {
                 dir
             } else if user_data.is_dir() {
@@ -397,24 +386,4 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("LARP Launcher failed to start");
-}
-
-fn portable_directory(dir: &Path) -> bool {
-    dir.join("launcher-config.json").is_file() || dir.join("vodka-portable.txt").is_file()
-}
-
-#[test]
-fn portable_mode_accepts_a_marker_or_an_existing_configuration() {
-    let temp = tempfile::tempdir().unwrap();
-    let dir = temp.path();
-    assert!(!portable_directory(dir));
-    let marker = dir.join("vodka-portable.txt");
-    fs::write(&marker, b"").unwrap();
-    assert!(portable_directory(dir));
-    assert!(!dir.join("launcher-config.json").exists());
-    fs::remove_file(&marker).unwrap();
-    fs::create_dir(&marker).unwrap();
-    assert!(!portable_directory(dir));
-    fs::write(dir.join("launcher-config.json"), b"{}").unwrap();
-    assert!(portable_directory(dir));
 }

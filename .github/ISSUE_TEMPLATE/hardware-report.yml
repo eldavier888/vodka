@@ -1,0 +1,171 @@
+name: Hardware compatibility report
+description: Report a failure or confirm a working configuration on a specific CPU, GPU or drive type.
+title: "[Hardware] "
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for **compatibility** reports: an older CPU, an AMD Polaris or Intel card, a mechanical
+        hard drive, or a regression on a card that used to work.
+
+        Read [AGENTS.md](https://github.com/CheatoOfficial/pascalvodka/blob/main/AGENTS.md) first — it lists
+        the evidence a report needs. **Text only**, please: no game files, no executables, no logs containing
+        account names or personal paths.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Compatibility area
+      options:
+        - HDD / slow storage streaming
+        - Older CPU without AVX2
+        - AMD Polaris (RX 470/480/570/580/590)
+        - AMD Vega / Radeon VII
+        - Intel Arc
+        - Intel integrated graphics
+        - GTX 10 (Pascal) regression
+        - Lighting or visual anomaly
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works — confirming a configuration
+        - Works with caveats
+        - Broken — crash
+        - Broken — visual
+        - Broken — performance or stutter
+    validations:
+      required: true
+
+  - type: input
+    id: build
+    attributes:
+      label: Release tag or commit
+      placeholder: 0.7.7 (or a commit hash)
+    validations:
+      required: true
+
+  - type: input
+    id: exe-hash
+    attributes:
+      label: SHA-256 of larp.exe or vodka.exe you ran
+      description: Optional but it removes all doubt about which build produced the result.
+      placeholder: D13C52AB024E...
+
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU
+      placeholder: Intel Core i7-3770K / AMD Ryzen 5 1600
+    validations:
+      required: true
+
+  - type: dropdown
+    id: avx2
+    attributes:
+      label: Does the CPU support AVX2?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and VRAM
+      placeholder: GTX 1080 Ti 11 GB / RX 580 8 GB / Arc A750 8 GB
+    validations:
+      required: true
+
+  - type: input
+    id: driver
+    attributes:
+      label: Driver version
+      placeholder: NVIDIA 582.66 / Adrenalin 25.8.1 / Intel 32.0.101.6314
+    validations:
+      required: true
+
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter index and how it was selected
+      description: If more than one GPU is present, say which one the title used and how you chose it.
+      placeholder: Adapter 1, set in the launcher
+
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      placeholder: Windows 10 22H2 19045.4894
+    validations:
+      required: true
+
+  - type: textarea
+    id: storage
+    attributes:
+      label: Storage and cache state
+      description: Drive type for the title's files and for the caches, plus whether caches were cold or warm for this run.
+      placeholder: |
+        Title files: 7200 rpm HDD
+        Shader / pipeline cache: same HDD
+        Cold or warm: cold (cache cleared before the run)
+    validations:
+      required: true
+
+  - type: input
+    id: settings
+    attributes:
+      label: Resolution, render scale, upscaler, frame generation
+      placeholder: 1920x1080, 0.9, FSR Quality, MVFG 3x
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected result, actual result
+      description: Exact route or save point. For a successful run, say how long you played and how far you got.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted log excerpt (text only)
+      description: The lines around the failure or the startup and gameplay checks. Remove personal paths and account names.
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: baseline
+    attributes:
+      label: Last build where it worked
+      description: Optional. Helps separate a regression from a configuration that never worked.
+
+  - type: input
+    id: ai
+    attributes:
+      label: AI assistance used (optional)
+      description: Harness, model as displayed, and what it helped with. No account names, keys or raw prompts.
+      placeholder: Codex · GPT-6.2 · drafted the report and compared the two logs
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I read AGENTS.md and the report includes the hardware and log fields it asks for.
+          required: true
+        - label: The log excerpt is text and contains no personal paths, account names or game files.
+          required: true
+        - label: This is the latest release, or I say which build it is and why I am not on the latest.
+          required: false

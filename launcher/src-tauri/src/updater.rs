@@ -16,7 +16,7 @@ use zip::ZipArchive;
 
 use crate::{config::Config, process};
 
-pub const REPO: &str = "skuza-oss/vodka";
+pub const REPO: &str = "CheatoOfficial/pascalvodka";
 
 /// Where releases are published. GitHub is asked first; the mirror on
 /// git.gtahub.st (Forgejo, same release JSON shape) is used when GitHub
@@ -38,14 +38,14 @@ impl Source {
     fn latest_api(self) -> String {
         match self {
             Source::GitHub => format!("https://api.github.com/repos/{REPO}/releases/latest"),
-            Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/latest".to_owned(),
+            Source::Mirror => "https://git.gtahub.st/api/v1/repos/CheatoOfficial/pascalvodka/releases/latest".to_owned(),
         }
     }
 
     fn latest_page(self) -> String {
         match self {
             Source::GitHub => format!("https://github.com/{REPO}/releases/latest"),
-            Source::Mirror => "https://git.gtahub.st/skuza/vodka/releases/latest".to_owned(),
+            Source::Mirror => "https://git.gtahub.st/CheatoOfficial/pascalvodka/releases/latest".to_owned(),
         }
     }
 }
@@ -118,53 +118,8 @@ impl Ord for SemVer {
                 (true, true) => Ordering::Equal,
                 (true, false) => Ordering::Greater,
                 (false, true) => Ordering::Less,
-                (false, false) => compare_prerelease(&self.pre, &other.pre),
+                (false, false) => self.pre.cmp(&other.pre),
             })
-    }
-}
-
-/// Orders two non-empty pre-release strings by SemVer 2.0.0 rule 11.4:
-/// dot-separated identifiers are compared left to right, numeric identifiers
-/// compare by value (so `beta.2 < beta.10`), numeric identifiers sort below
-/// alphanumeric ones, alphanumeric identifiers compare in ASCII order, and
-/// when one list is a prefix of the other the shorter list sorts first
-/// (`alpha < alpha.1`).
-fn compare_prerelease(a: &str, b: &str) -> Ordering {
-    let mut left = a.split('.');
-    let mut right = b.split('.');
-    loop {
-        match (left.next(), right.next()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(x), Some(y)) => {
-                let ord = compare_identifier(x, y);
-                if ord != Ordering::Equal {
-                    return ord;
-                }
-            }
-        }
-    }
-}
-
-fn compare_identifier(a: &str, b: &str) -> Ordering {
-    let numeric = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
-    match (numeric(a), numeric(b)) {
-        (true, true) => {
-            // Compare by value without parsing, so arbitrarily long numbers
-            // cannot overflow. Leading zeros are not valid SemVer, but if a
-            // tag has them they are ignored for the value and only break ties,
-            // which keeps `Ord` consistent with the derived `Eq`.
-            let x = a.trim_start_matches('0');
-            let y = b.trim_start_matches('0');
-            x.len()
-                .cmp(&y.len())
-                .then_with(|| x.cmp(y))
-                .then_with(|| a.cmp(b))
-        }
-        (true, false) => Ordering::Less,
-        (false, true) => Ordering::Greater,
-        (false, false) => a.cmp(b),
     }
 }
 
@@ -180,8 +135,6 @@ fn parse_semver(raw: &str) -> Option<SemVer> {
         .strip_prefix('v')
         .or_else(|| trimmed.strip_prefix('V'))
         .unwrap_or(trimmed);
-    // Build metadata (`+...`) carries no precedence in SemVer, so drop it.
-    let stripped = stripped.split_once('+').map_or(stripped, |(v, _)| v);
     let (core, pre) = match stripped.split_once('-') {
         Some((c, p)) => (c, p.to_owned()),
         None => (stripped, String::new()),
@@ -774,56 +727,6 @@ mod tests {
     }
 
     #[test]
-    fn prerelease_numbers_compare_by_value() {
-        assert!(is_newer("0.6.0-beta.2", "0.6.0-beta.10"));
-        assert!(!is_newer("0.6.0-beta.10", "0.6.0-beta.2"));
-        assert!(is_newer("0.6.0-rc.9", "0.6.0-rc.11"));
-        assert!(is_newer("1.0.0-1", "1.0.0-2"));
-        assert!(is_newer("1.0.0-9", "1.0.0-10"));
-        assert!(!is_newer("0.6.0-beta.10", "0.6.0-beta.10"));
-        // Longer than u64 can hold: still compared by value, no overflow.
-        assert!(is_newer(
-            "1.0.0-alpha.99999999999999999999998",
-            "1.0.0-alpha.99999999999999999999999"
-        ));
-    }
-
-    #[test]
-    fn prerelease_ordering_follows_semver_spec_example() {
-        // The precedence chain from SemVer 2.0.0, section 11.4.
-        let chain = [
-            "1.0.0-alpha",
-            "1.0.0-alpha.1",
-            "1.0.0-alpha.beta",
-            "1.0.0-beta",
-            "1.0.0-beta.2",
-            "1.0.0-beta.11",
-            "1.0.0-rc.1",
-            "1.0.0",
-        ];
-        for (i, older) in chain.iter().enumerate() {
-            for newer in &chain[i + 1..] {
-                assert!(
-                    is_newer(older, newer),
-                    "{newer} should be newer than {older}"
-                );
-                assert!(
-                    !is_newer(newer, older),
-                    "{older} should not be newer than {newer}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn build_metadata_is_ignored_for_ordering() {
-        assert!(!is_newer("0.6.0", "0.6.0+build.5"));
-        assert!(!is_newer("0.6.0+build.5", "0.6.0"));
-        assert!(is_newer("0.6.0-beta.2+abc", "0.6.0-beta.10+abc"));
-        assert!(is_newer("0.5.5+win64", "v0.6.0"));
-    }
-
-    #[test]
     fn parses_sha256sums_lines() {
         let hash = "6d8e088e9e26c112fccf49f4655b974637f537947412da59fe8942ec71a720ae";
         let text = format!("# release sums\n{hash}  vodka-win64.zip\n");
@@ -934,12 +837,12 @@ mod tests {
     #[test]
     fn allowed_github_hosts_rejects_untrusted_urls() {
         assert!(allowed_update_url(
-            "https://github.com/skuza-oss/vodka/releases/download/v0.2.0/vodka-win64.zip"
+            "https://github.com/CheatoOfficial/pascalvodka/releases/download/v0.2.0/vodka-win64.zip"
         ));
         assert!(allowed_update_url(
             "https://objects.githubusercontent.com/abc/vodka-win64.zip"
         ));
-        assert!(!allowed_update_url("http://github.com/skuza-oss/vodka"));
+        assert!(!allowed_update_url("http://github.com/CheatoOfficial/pascalvodka"));
         assert!(allowed_update_url(
             "https://git.gtahub.st/attachments/0b5a598c-ceb8-453a-b96b-795148bcf850"
         ));

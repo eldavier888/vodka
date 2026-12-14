@@ -521,9 +521,12 @@ mod sampler {
                 {
                     work.spare = Some(figures);
                 }
-                match ready {
-                    Some(ready) if work.session == session && work.output == output => work.drawn.replace(ready),
-                    other => other,
+                // A larger panel can fail to fit at the same output size.
+                // Clear the previous upload even when preparation returns None.
+                if work.session == session && work.output == output {
+                    std::mem::replace(&mut work.drawn, ready)
+                } else {
+                    ready
                 }
             };
             drop(previous);
@@ -606,6 +609,65 @@ mod sampler {
 
     fn gb(bytes: u64) -> f64 {
         bytes as f64 / f64::from(1u32 << 30)
+    }
+
+    /// `FILETIME`, and `MEMORYSTATUSEX` (kernel32).
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[repr(C)]
+    #[derive(Default)]
+    struct MemoryStatus {
+        length: u32,
+        load: u32,
+        total_phys: u64,
+        avail_phys: u64,
+        total_page: u64,
+        avail_page: u64,
+        total_virtual: u64,
+        avail_virtual: u64,
+        avail_extended: u64,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetSystemTimes(idle: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
+        fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
+    }
+
+    /// `LARP_PERF_OVERLAY_COMPACT=1`: the panel without the card's memory by
+    /// pool and the count of pipelines (those being made still show).
+    fn compact() -> bool {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var("LARP_PERF_OVERLAY_COMPACT").is_ok_and(|v| !matches!(v.trim(), "" | "0")))
+    }
+
+    /// How busy the PC's processors were, all of them, since the last call
+    /// (`GetSystemTimes`: kernel time holds idle time). `None` the first time.
+    fn cpu_busy() -> Option<f32> {
+        static LAST: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
+        let (mut idle, mut kernel, mut user) = (FileTime::default(), FileTime::default(), FileTime::default());
+        // SAFETY: three out-parameters of this frame.
+        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+            return None;
+        }
+        let v = |t: &FileTime| (u64::from(t.high) << 32) | u64::from(t.low);
+        let (idle, total) = (v(&idle), v(&kernel) + v(&user));
+        let (last_idle, last_total) =
+            std::mem::replace(&mut *LAST.lock().unwrap_or_else(|e| e.into_inner()), (idle, total));
+        let span = total.checked_sub(last_total).filter(|&d| d > 0 && last_total > 0)?;
+        let rest = idle.saturating_sub(last_idle).min(span);
+        Some(100.0 * (1.0 - rest as f32 / span as f32))
+    }
+
+    /// The PC's physical memory in use and all of it (`GlobalMemoryStatusEx`).
+    fn pc_memory() -> Option<(u64, u64)> {
+        let mut s = MemoryStatus { length: size_of::<MemoryStatus>() as u32, ..Default::default() };
+        // SAFETY: an out-parameter of this frame, its length set.
+        (unsafe { GlobalMemoryStatusEx(&mut s) } != 0)
+            .then(|| (s.total_phys.saturating_sub(s.avail_phys), s.total_phys))
     }
 
     fn vram_rows(used: u64, target: Option<u64>, budget: u64) -> [Row; 2] {
@@ -717,7 +779,8 @@ mod sampler {
                 _ => None,
             };
             let (mut n, mut sum) = (0u32, 0.0f32);
-            for &ms in self.times.iter().rev() {
+            // At high frame rates the graph covers less than one second.
+            for &ms in self.minute.iter().rev() {
                 if sum >= RATE_OVER_MS {
                     break;
                 }
@@ -811,7 +874,9 @@ mod sampler {
             if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
                 let target = crate::cardmem::figures().map(|f| f.target());
                 rows.extend(vram_rows(g[0][1], target, g[0][0]));
-                memory(&mut rows, g[0][0], g[0][1]);
+                if !compact() {
+                    memory(&mut rows, g[0][0], g[0][1]);
+                }
                 if g[1][1] >= 1 << 29 {
                     let tone = if g[1][1] > g[1][0] { Tone::Fixed } else { Tone::Value };
                     rows.push(line("shared", format!("{:.1} / {:.1} GB", gb(g[1][1]), gb(g[1][0])), tone));
@@ -882,6 +947,26 @@ mod sampler {
                     assert_eq!(value.column as usize + value.text.len(), COLUMNS as usize);
                 }
             }
+        }
+
+        #[test]
+        fn headline_uses_a_second_even_when_the_graph_holds_less() {
+            let mut s = Sampler::new(Size::Simple as u32, Instant::now());
+            // A 100 ms outlier immediately before the window must stay out.
+            s.minute.push_back(100.0);
+            s.minute.extend([10.0; 40]);
+            s.minute.extend([5.0; 120]);
+            s.times.extend([5.0; GRAPH]);
+            let panel = s.panel();
+            let head = &panel.rows[0].spans;
+            assert_eq!(head[0].text, "160");
+            assert_eq!(head.last().unwrap().text, "6.2 ms");
+
+            // At startup only the available intervals contribute.
+            s.minute = VecDeque::from([20.0, 30.0]);
+            s.times.clone_from(&s.minute);
+            let panel = s.panel();
+            assert_eq!(panel.rows[0].spans[0].text, "40");
         }
 
         #[test]

@@ -294,13 +294,17 @@ struct InMemory<'a> {
 
 impl<'a> InMemory<'a> {
     /// `None` when the text names no movie, or one shorter than a movie's
-    /// header or larger than this module copies.
+    /// header or larger than this module copies, or one whose span starts
+    /// near the top of the address space and would wrap past its end.
     fn parse(text: &'a str) -> Option<Self> {
         let (fields, tag) = text.strip_prefix("memory:$")?.split_once(':')?;
         let mut fields = fields.split(',');
         let address = usize::from_str_radix(fields.next()?, 16).ok()?;
         let len: usize = fields.next()?.parse().ok()?;
-        (address != 0 && (gfx::HEADER_BYTES..=LARGEST_MOVIE_BYTES).contains(&len)).then_some(Self {
+        // The span is read as `address..address + len`, so one that wraps
+        // names bytes past the end of the address space.
+        let span_fits = address != 0 && address.checked_add(len).is_some();
+        (span_fits && (gfx::HEADER_BYTES..=LARGEST_MOVIE_BYTES).contains(&len)).then_some(Self {
             address,
             len,
             tag,
@@ -474,6 +478,8 @@ fn combined(
     base: Option<Style>,
     base_movie: &'static [u8],
     looks: &[(Option<Style>, &[u8])],
+    driving: &OnceCell<Option<Vec<u8>>>,
+    fonts: &OnceCell<Fonts>,
 ) -> &'static [u8] {
     let made_before = |kept: &Kept| {
         kept.combined
@@ -490,7 +496,19 @@ fn combined(
             return base_movie;
         }
     }
-    let (movie, exported) = match with_alternates(base_movie, looks) {
+    // Prepare the five extra driving caps once, shared by the combined
+    // movies. On a cache hit no font is opened and no movie is redrawn.
+    let driving = driving.get_or_init(|| {
+        let bound = super::DRIVING_KEYS.get()?;
+        if !looks.iter().any(|(style, _)| *style == Some(Style::KeyCaps)) {
+            return None;
+        }
+        let glyph = |character| fonts.get_or_init(Fonts::open).glyph(character);
+        super::draw_key_caps(original, &glyph, &|controls| {
+            super::labels_for(Some(bound), controls)
+        }).ok()
+    });
+    let (movie, exported) = match with_alternates(base_movie, looks, driving.as_deref()) {
         Ok(made) => made,
         Err(_) => {
             warn_once(Warning::NoAlternates);
@@ -542,8 +560,9 @@ unsafe fn keep(memory: &InMemory) {
             let own: &'static [u8] = own_movie(original);
             let mut looks: Vec<(Option<Style>, &'static [u8])> = vec![(None, own)];
             looks.extend(redrawn.iter().map(|&(style, movie)| (Some(style), movie)));
+            let driving = OnceCell::new();
             for &(base, base_movie) in &looks {
-                served.push((base, combined(original, base, base_movie, &looks)));
+                served.push((base, combined(original, base, base_movie, &looks, &driving, &fonts)));
             }
         }
     }
@@ -689,6 +708,13 @@ fn redirected(name: &[u8]) -> Option<&'static [u8]> {
     if name == LOOK_PROBE {
         return Some(LOOK_MARKERS[look_index(pick())]);
     }
+    if let Some(number) = super::cap_number(name) {
+        let marker = match pick() {
+            Some(Style::KeyCaps) => super::KeyCapLayout(super::KEY_CAPS.load(Ordering::Relaxed)).marker(number),
+            controller => look_index(controller),
+        };
+        return Some(LOOK_MARKERS[marker]);
+    }
     name.strip_prefix(ICON_CLASS)?;
     let number = icon_number(name).filter(|&number| number < u64::BITS)?;
     let exported = EXPORTED.iter().fold(0, |all, look| all | look.load(Ordering::Relaxed));
@@ -808,6 +834,21 @@ mod tests {
         let too_large = format!("memory:$00000000DEADBEEF,{},0:tag", LARGEST_MOVIE_BYTES + 1);
         assert_eq!(InMemory::parse(&too_large), None);
         assert!(InMemory::parse("memory:$00000000DEADBEEF,8,0:tag").is_some());
+    }
+
+    #[test]
+    fn an_address_whose_span_wraps_is_not_in_memory() {
+        // The span `address..address + len` is read, so one that wraps past
+        // the end of the address space names bytes that do not exist.
+        for text in [
+            "memory:$FFFFFFFFFFFFFFF0,300,0:tag",
+            "memory:$FFFFFFFFFFFFFFFF,8,0:tag",
+            "memory:$FFFFFFFFFFFFFFF8,8,0:tag",
+        ] {
+            assert_eq!(InMemory::parse(text), None, "{text}");
+        }
+        // The address whose span ends on the last byte is still accepted.
+        assert!(InMemory::parse("memory:$FFFFFFFFFFFFFFF7,8,0:tag").is_some());
     }
 
     #[test]
