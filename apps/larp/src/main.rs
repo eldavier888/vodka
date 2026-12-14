@@ -216,25 +216,36 @@ enum Console {
     SeriesS,
 }
 
-/// Fork: a plain cargo build has no launcher to name the DLSS folder. When
-/// `LARP_DLSS_PATH` is unset and `dlss\nvngx_dlss.dll` is beside the
-/// executable (where `scripts\get-runtimes.ps1` and the build put it), that
-/// folder is named, as the launcher would.
-fn bundled_dlss() {
-    if std::env::var_os("LARP_DLSS_PATH").is_some_and(|p| !p.is_empty()) {
-        return;
-    }
-    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("dlss"))) else {
+/// Fork: a plain cargo build has no launcher to name the folders beside the
+/// executable, so what `scripts\get-runtimes.ps1` and the build put there is
+/// named here, for every variable that is not set already:
+/// `dlss\nvngx_dlss.dll` as `LARP_DLSS_PATH`, and
+/// `fsr\amd_fidelityfx_loader_dx12.dll` as `LARP_FSR_PATH`. With the mesh
+/// shader patch there (`d3d12.dll`, a card without mesh shaders),
+/// `LARP_SKIP_SHADOW_MESH=far` as PascalVODKA's own launch script sets it.
+fn bundled_defaults() {
+    let Some(beside) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
         return;
     };
-    if dir.join("nvngx_dlss.dll").is_file() {
+    let unset = |name: &str| !std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    let mut defaults: Vec<(&str, std::ffi::OsString)> = Vec::new();
+    if unset("LARP_DLSS_PATH") && beside.join("dlss").join("nvngx_dlss.dll").is_file() {
+        defaults.push(("LARP_DLSS_PATH", beside.join("dlss").into()));
+    }
+    if unset("LARP_FSR_PATH") && beside.join("fsr").join("amd_fidelityfx_loader_dx12.dll").is_file() {
+        defaults.push(("LARP_FSR_PATH", beside.join("fsr").into()));
+    }
+    if unset("LARP_SKIP_SHADOW_MESH") && beside.join("d3d12.dll").is_file() {
+        defaults.push(("LARP_SKIP_SHADOW_MESH", "far".into()));
+    }
+    for (name, value) in defaults {
         // SAFETY: the first statement of `main`, before any other thread is started.
-        unsafe { std::env::set_var("LARP_DLSS_PATH", &dir) };
+        unsafe { std::env::set_var(name, value) };
     }
 }
 
 fn main() -> Result<()> {
-    bundled_dlss();
+    bundled_defaults();
     agility::choose();
     #[cfg(windows)]
     tune_allocator();

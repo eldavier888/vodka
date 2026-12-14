@@ -44,15 +44,22 @@ fn main() {
     runtimes();
 }
 
-/// Fork: a plain `cargo build` (a launcher's source build) leaves out the
-/// runtimes a release zip carries, and the program then stops at its first
-/// D3D12 call (0x887E0003). When `D3D12\D3D12Core.dll` is not beside the
-/// executable this build makes, `scripts\get-runtimes.ps1` (pinned SHA-256
-/// downloads from the publishers) is run for the Direct3D runtime, DLSS and
-/// Streamline. A failed download is a warning, never a failed build. The
-/// mesh shader patch a GTX 10 card needs (`third-party\meshemu`) is a prebuilt
-/// binary and is not put in place here: that is the user's own step.
-/// `VODKA_SKIP_RUNTIMES` (any value) turns this off.
+/// Fork: a plain `cargo build` (a launcher's source build) leaves out what a
+/// release zip carries beside the executable, and the program then stops at
+/// its first D3D12 call (0x887E0003) or, on a card without mesh shaders,
+/// draws nothing of the world. This puts in place what is missing:
+///
+/// - the Direct3D runtime, DLSS and Streamline (`scripts\get-runtimes.ps1`,
+///   pinned SHA-256 downloads from the publishers), when
+///   `D3D12\D3D12Core.dll` is not there;
+/// - on a card without mesh shaders (GTX 9 / 10, TITAN X / V, by the display
+///   adapter's name): the mesh shader patch from `third-party\meshemu`
+///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository)
+///   and the FidelityFX runtime. No other card gets the patch.
+///
+/// Each step says what it did as a build warning; a step that fails is a
+/// warning too, never a failed build. `VODKA_SKIP_RUNTIMES` (any value)
+/// turns all of it off.
 fn runtimes() {
     println!("cargo:rerun-if-env-changed=VODKA_SKIP_RUNTIMES");
     if !cfg!(windows)
@@ -68,30 +75,85 @@ fn runtimes() {
     else {
         return;
     };
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let core = dest.join("D3D12").join("D3D12Core.dll");
     println!("cargo:rerun-if-changed={}", core.display());
-    if core.is_file() {
+    if !core.is_file() {
+        report("Direct3D, DLSS, Streamline", &dest, get_runtimes(&repo, &dest, "D3D12,DLSS,Streamline"));
+    }
+    let patch = dest.join("d3d12.dll");
+    let converter = dest.join("meshemu").join("tools").join("meshemu-conv.exe");
+    let fsr = dest.join("fsr").join("amd_fidelityfx_loader_dx12.dll");
+    if patch.is_file() && converter.is_file() && fsr.is_file() {
         return;
     }
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("scripts").join("get-runtimes.ps1");
+    let Some(card) = card_without_mesh_shaders() else {
+        return;
+    };
+    let from = repo.join("third-party").join("meshemu");
+    if !patch.is_file() || !converter.is_file() {
+        let copied = std::fs::copy(from.join("d3d12.dll"), &patch)
+            .map(|_| ())
+            .and_then(|()| copy_folder(&from.join("meshemu"), &dest.join("meshemu")))
+            .map_err(|e| e.to_string());
+        report(&format!("mesh shader patch for {card}"), &dest, copied);
+    }
+    if !fsr.is_file() {
+        report("FidelityFX", &dest, get_runtimes(&repo, &dest, "FSR"));
+    }
+}
+
+fn report(what: &str, dest: &Path, done: Result<(), String>) {
+    match done {
+        Ok(()) => println!("cargo:warning={what}: put in {}", dest.display()),
+        Err(e) => println!("cargo:warning={what}: not put in place ({e}); see scripts\\get-runtimes.ps1"),
+    }
+}
+
+/// `scripts\get-runtimes.ps1 -Destination <dest> -Components <components>`.
+fn get_runtimes(repo: &Path, dest: &Path, components: &str) -> Result<(), String> {
     let quoted = |p: &Path| p.display().to_string().replace('\'', "''");
-    let command =
-        format!("& '{}' -Destination '{}' -Components D3D12,DLSS,Streamline", quoted(&script), quoted(&dest));
+    let script = repo.join("scripts").join("get-runtimes.ps1");
+    let command = format!("& '{}' -Destination '{}' -Components {components}", quoted(&script), quoted(dest));
     let run = Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &command])
         .stdin(std::process::Stdio::null())
-        .output();
-    match run {
-        Ok(run) if run.status.success() => {
-            println!("cargo:warning=runtimes (Direct3D, DLSS, Streamline) downloaded to {}", dest.display());
-        }
-        Ok(run) => {
-            let said = String::from_utf8_lossy(&run.stderr);
-            let last = said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message");
-            println!("cargo:warning=runtimes not downloaded ({last}); run scripts\\get-runtimes.ps1 yourself");
-        }
-        Err(e) => println!("cargo:warning=runtimes not downloaded (powershell did not start: {e})"),
+        .output()
+        .map_err(|e| format!("powershell did not start: {e}"))?;
+    if run.status.success() {
+        return Ok(());
     }
+    let said = String::from_utf8_lossy(&run.stderr);
+    Err(said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message").trim().to_string())
+}
+
+/// The name of this PC's display adapter when it is of a family without
+/// mesh shaders (`crates/larp-gpu/src/meshemu.rs`), as Windows names it.
+fn card_without_mesh_shaders() -> Option<String> {
+    let run = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_VideoController).Name"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&run.stdout)
+        .lines()
+        .map(str::trim)
+        .find(|name| ["GTX 10", "GTX 9", "TITAN X", "TITAN V"].iter().any(|family| name.contains(family)))
+        .map(str::to_string)
+}
+
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
