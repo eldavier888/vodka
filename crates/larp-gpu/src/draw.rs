@@ -9243,7 +9243,7 @@ impl State {
             {
                 args.refresh(list, arguments, len, Ask::sized(Who::Indirect, len));
                 if let Some((scratch, at, _opened)) = self.corner_place(list, &args, offset, vertices) {
-                    if !self.prepare_for(list, false, true) {
+                    if !self.prepare_for(list, true) {
                         why("prepare failed");
                         return false;
                     }

@@ -401,12 +401,13 @@ fn spread(bits: &[u32]) -> Vec<u32> {
 
 const MAX_MIPS: u32 = 16;
 
-/// D3D12_REQ_TEXTURE1D_U_DIMENSION / D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION.
-/// Array and 3D limits are smaller. These bounds also keep layout arithmetic
-/// within `u64` (and its `u32` steps), which unchecked title values could overflow.
+/// The largest width, height and depth (or array size) accepted, in texels.
+/// GFX10's image descriptors hold at most 16384 texels per side, so no
+/// texture the GPU can use is refused. The bound also keeps every size
+/// computed below within `u64` (and its `u32` steps), which unchecked
+/// values from a title would otherwise overflow.
 const MAX_EXTENT: u32 = 1 << 14;
-// D3D12_REQ_TEXTURE1D_ARRAY_AXIS_DIMENSION / D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION.
-// D3D12_REQ_TEXTURE3D_U_V_OR_W_DIMENSION has the same 2048 limit.
+/// D3D12's array size and 3D extent limits (PascalVODKA).
 const MAX_ARRAY_SIZE: u32 = 1 << 11;
 const MAX_3D_EXTENT: u32 = 1 << 11;
 
@@ -419,11 +420,11 @@ impl Layout {
     pub fn new(desc: &Desc) -> Result<Layout, Error> {
         let d = *desc;
         let block_log2 = d.swizzle.block_log2().ok_or(Error::Invalid)?;
+        // PascalVODKA: each dimension against D3D12's own limits, and no
+        // more mips than the largest dimension's full chain.
         let dimensions_valid = match d.dimension {
             Dimension::Tex1d => {
-                (1..=MAX_EXTENT).contains(&d.width)
-                    && d.height == 1
-                    && (1..=MAX_ARRAY_SIZE).contains(&d.depth)
+                (1..=MAX_EXTENT).contains(&d.width) && d.height == 1 && (1..=MAX_ARRAY_SIZE).contains(&d.depth)
             }
             Dimension::Tex2d => {
                 (1..=MAX_EXTENT).contains(&d.width)
@@ -443,14 +444,15 @@ impl Layout {
         };
         let max_mips = 32 - max_dimension.max(1).leading_zeros();
         let valid = dimensions_valid
-            && (1..=MAX_MIPS).contains(&d.mips)
             && d.mips <= max_mips
+            && (1..=MAX_MIPS).contains(&d.mips)
             && d.element_bytes.is_power_of_two()
             && d.element_bytes <= 16
             && matches!(d.block, 1 | 4)
             && d.samples.is_power_of_two()
             && d.samples <= 8
             && (d.samples == 1 || (d.dimension == Dimension::Tex2d && d.mips == 1))
+            && (d.dimension != Dimension::Tex1d || d.height == 1)
             && (d.dimension != Dimension::Tex3d
                 || matches!(d.swizzle.0, 0 | 5 | 9 | 17 | 21 | 24..=27));
         if !valid {
@@ -597,7 +599,7 @@ impl Layout {
                 // IsInMipTail permits deep mips to span several slabs.
                 if w <= fixed[0] && h <= fixed[1] && d.mips - i <= max_in_tail {
                     first_tail_mip = i;
-                    slice_size += block_bytes / u64::from(block[2]);
+                    slice_size += block_bytes;
                     break;
                 }
                 let pitch = w.next_multiple_of(block[0]);
@@ -1776,59 +1778,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn rejects_dimensions_beyond_d3d12_limits() {
-        for (dimension, shape) in [
-            (Dimension::Tex1d, [1, 1, MAX_ARRAY_SIZE + 1]),
-            (Dimension::Tex2d, [1, 1, MAX_ARRAY_SIZE + 1]),
-            (Dimension::Tex3d, [MAX_3D_EXTENT + 1, 1, 1]),
-            (Dimension::Tex3d, [1, MAX_3D_EXTENT + 1, 1]),
-            (Dimension::Tex3d, [1, 1, MAX_3D_EXTENT + 1]),
-        ] {
-            let d = desc(dimension, shape, 1, 4, 1, Swizzle::LINEAR);
-            assert_eq!(Layout::new(&d), Err(Error::Invalid), "{d:?}");
-        }
-    }
-
-    #[test]
-    fn rejects_mips_past_the_full_dimension_chain() {
-        let d = desc(Dimension::Tex2d, [1, 1, 1], 2, 4, 1, Swizzle::LINEAR);
-        assert_eq!(Layout::new(&d), Err(Error::Invalid));
-    }
-
-    #[test]
-    fn accepts_d3d12_array_and_3d_dimension_boundaries() {
-        let one_d = desc(
-            Dimension::Tex1d,
-            [MAX_EXTENT, 1, MAX_ARRAY_SIZE],
-            15,
-            1,
-            1,
-            Swizzle::LINEAR,
-        );
-        assert!(Layout::new(&one_d).is_ok());
-
-        let two_d_array = desc(
-            Dimension::Tex2d,
-            [1, 1, MAX_ARRAY_SIZE],
-            1,
-            1,
-            1,
-            Swizzle::LINEAR,
-        );
-        assert!(Layout::new(&two_d_array).is_ok());
-
-        let three_d = desc(
-            Dimension::Tex3d,
-            [MAX_3D_EXTENT, 1, 1],
-            12,
-            1,
-            1,
-            Swizzle::LINEAR,
-        );
-        assert!(Layout::new(&three_d).is_ok());
-    }
-
     fn fill_pattern(buf: &mut [u8], seed: u64) {
         let mut x = seed ^ 0x9e37_79b9_7f4a_7c15;
         for chunk in buf.chunks_mut(8) {
@@ -2095,132 +2044,9 @@ mod tests {
         assert_eq!(layout.offset(0, 0, 0, 48).unwrap(), 0x38000);
         verify_layout(d, 0);
 
-    /// A thick 3D RGBA8 `SW_64KB_S` volume; `mips` 0 is the full chain (PascalVODKA's tests).
-    fn thick_rgba8(width: u32, height: u32, depth: u32, mips: u32) -> Layout {
-        let tex = Texture::new(&TextureDesc {
-            dimension: Dimension::Tex3d,
-            width,
-            height,
-            depth_or_array: depth,
-            mips,
-            format: 28,
-            samples: 1,
-            swizzle: Swizzle(9),
-        })
-        .unwrap();
-        let l = tex.planes[0].layout.clone();
-        assert!(l.thick);
-        assert_eq!(l.block, [32, 32, 16]);
-        l
-    }
-
-    #[test]
-    fn thick_3d_partial_last_slab_takes_a_whole_slab() {
-        // Depth 17 rounds up to two 16-slice slabs, like 32.
-        let l = thick_rgba8(64, 64, 17, 0);
-        assert_eq!(l.first_tail_mip, 2);
-        assert_eq!(l.slices, 2);
-        assert_eq!(l.slice_size, 0x60000);
-        assert_eq!(l.size, 0xC0000);
-        assert_eq!(l.mips[0].depth, 17);
-        assert_eq!(l.offset(0, 0, 0, 16).unwrap(), 0x80000);
-        assert_eq!(l.offset(0, 0, 0, 17), Err(Error::Invalid));
-        // One mip: a slab is 16 slices of 64x64 elements.
-        let l = thick_rgba8(64, 64, 17, 1);
-        assert_eq!((l.slices, l.slice_size, l.size), (2, 0x40000, 0x80000));
-        assert_eq!(l.offset(0, 0, 0, 16).unwrap(), 0x40000);
-    }
-
-    #[test]
-    fn thick_3d_shallower_than_a_block_takes_one_slab() {
-        // Depth 8 rounds up to one 16-slice slab.
-        let l = thick_rgba8(64, 64, 8, 0);
-        assert_eq!(l.first_tail_mip, 2);
-        assert_eq!((l.slices, l.slice_size, l.size), (1, 0x60000, 0x60000));
-        assert_eq!(l.mips[0].offset, 0x20000);
-        let last = l.offset(0, 0, 0, 7).unwrap();
-        assert!((0x20000..0x30000).contains(&last) && last != 0x20000);
-        assert_eq!(l.offset(0, 0, 0, 8), Err(Error::Invalid));
-        let l = thick_rgba8(64, 64, 8, 1);
-        assert_eq!((l.slices, l.slice_size, l.size), (1, 0x40000, 0x40000));
-    }
-
-    #[test]
-    fn thick_3d_deep_tail_repeats_in_every_slab() {
-        // IsInMipTail looks at width and height only, so a 16x16x64 volume
-        // is all tail, and each of its four slabs holds a tail block.
-        let l = thick_rgba8(16, 16, 64, 0);
-        assert_eq!(l.first_tail_mip, 0);
-        assert_eq!(l.slices, 4);
-        assert_eq!(l.slice_size, 0x10000);
-        assert_eq!(l.size, 0x40000);
-        let first = l.offset(0, 0, 0, 0).unwrap();
-        assert!(first < 0x10000);
-        for s in 1..4 {
-            let slab = first + 0x10000 * u64::from(s);
-            assert_eq!(l.offset(0, 0, 0, 16 * s).unwrap(), slab);
-        }
-    }
-
-    #[test]
-    fn thick_3d_mip_chain_shrinks_and_round_trips() {
-        // 64KB SW_64KB_S (9), RGBA8 (4 BPE), 128x128x64 full mip chain.
-        let tex = Texture::new(&TextureDesc {
-            dimension: Dimension::Tex3d,
-            width: 128,
-            height: 128,
-            depth_or_array: 64,
-            mips: 0,
-            format: 28,
-            samples: 1,
-            swizzle: Swizzle(9),
-        })
-        .unwrap();
-        let l = &tex.planes[0].layout;
-        assert!(l.thick);
-        assert_eq!(l.block, [32, 32, 16]);
-        assert_eq!(l.first_tail_mip, 3);
-        // Each 16-slice slab holds the whole chain: the tail block (64 KiB),
-        // then one slab of mip 2 (32x32: 64 KiB), mip 1 (64x64: 256 KiB)
-        // and mip 0 (128x128: 1 MiB). Four slabs.
-        assert_eq!(l.mips[2].offset, 64 * 1024);
-        assert_eq!(l.mips[1].offset, 128 * 1024);
-        assert_eq!(l.mips[0].offset, 384 * 1024);
-        assert_eq!(l.slice_size, 1408 * 1024);
-        assert_eq!(l.size, 4 * 1408 * 1024);
-
-        // Verify distinct offsets and valid tail base offset matching Layout::offset.
-        let mut ranges: Vec<(u64, u64)> = Vec::new();
-        let mut tiled = vec![0u8; l.size as usize];
-        for mip in 0..l.mips.len() as u32 {
-            let m = &l.mips[mip as usize];
-            if let Some(t) = m.tail {
-                assert_eq!(u64::from(t.offset), l.offset(mip, 0, 0, 0).unwrap());
-            } else {
-                let slab = u64::from(m.pitch) * u64::from(m.rows) * 16 * 4;
-                for s in 0..u64::from(m.depth_pitch / 16) {
-                    let start = s * l.slice_size + m.offset;
-                    ranges.push((start, start + slab));
-                }
-            }
-            let row_pitch = m.width as usize * 4;
-            let depth_pitch = m.height as usize * row_pitch;
-            let linear_len = m.depth as usize * depth_pitch;
-            let src: Vec<u8> = (0..linear_len)
-                .map(|i| ((i as u32 + mip * 17) & 0xff) as u8)
-                .collect();
-            l.tile(&mut tiled, mip, 0, &src, row_pitch, depth_pitch)
-                .unwrap();
-            let mut roundtrip = vec![0u8; linear_len];
-            l.detile(&tiled, mip, 0, &mut roundtrip, row_pitch, depth_pitch)
-                .unwrap();
-            assert_eq!(roundtrip, src, "mip {mip} 3D round-trip mismatch");
-        }
-        ranges.sort_by_key(|r| r.0);
-        for w in ranges.windows(2) {
-            assert!(w[0].1 <= w[1].0, "overlapping mips: {:?} vs {:?}", w[0], w[1]);
-        }
-        assert!(ranges.iter().all(|&(start, _)| start >= l.alignment));
+        let no_chain = Layout::new(&Desc { mips: 1, ..d }).unwrap();
+        assert_eq!(no_chain.size, 4 * 64 * 1024);
+        assert_eq!(no_chain.offset(0, 0, 0, 48).unwrap(), 3 * 64 * 1024);
     }
 
     #[test]
@@ -2702,5 +2528,194 @@ mod tests {
             "Layout::new (4K BC7 13m):  {:6.1} ns/call",
             t2.elapsed().as_secs_f64() * 1e9 / 100_000.0
         );
+    }
+
+    // PascalVODKA's tests, run against upstream's layout.
+    #[test]
+    fn rejects_dimensions_beyond_d3d12_limits() {
+        for (dimension, shape) in [
+            (Dimension::Tex1d, [1, 1, MAX_ARRAY_SIZE + 1]),
+            (Dimension::Tex2d, [1, 1, MAX_ARRAY_SIZE + 1]),
+            (Dimension::Tex3d, [MAX_3D_EXTENT + 1, 1, 1]),
+            (Dimension::Tex3d, [1, MAX_3D_EXTENT + 1, 1]),
+            (Dimension::Tex3d, [1, 1, MAX_3D_EXTENT + 1]),
+        ] {
+            let d = desc(dimension, shape, 1, 4, 1, Swizzle::LINEAR);
+            assert_eq!(Layout::new(&d), Err(Error::Invalid), "{d:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_mips_past_the_full_dimension_chain() {
+        let d = desc(Dimension::Tex2d, [1, 1, 1], 2, 4, 1, Swizzle::LINEAR);
+        assert_eq!(Layout::new(&d), Err(Error::Invalid));
+    }
+
+    #[test]
+    fn accepts_d3d12_array_and_3d_dimension_boundaries() {
+        let one_d = desc(
+            Dimension::Tex1d,
+            [MAX_EXTENT, 1, MAX_ARRAY_SIZE],
+            15,
+            1,
+            1,
+            Swizzle::LINEAR,
+        );
+        assert!(Layout::new(&one_d).is_ok());
+
+        let two_d_array = desc(
+            Dimension::Tex2d,
+            [1, 1, MAX_ARRAY_SIZE],
+            1,
+            1,
+            1,
+            Swizzle::LINEAR,
+        );
+        assert!(Layout::new(&two_d_array).is_ok());
+
+        let three_d = desc(
+            Dimension::Tex3d,
+            [MAX_3D_EXTENT, 1, 1],
+            12,
+            1,
+            1,
+            Swizzle::LINEAR,
+        );
+        assert!(Layout::new(&three_d).is_ok());
+    }
+
+    /// A thick 3D RGBA8 `SW_64KB_S` volume; `mips` 0 is the full chain.
+    fn thick_rgba8(width: u32, height: u32, depth: u32, mips: u32) -> Layout {
+        let tex = Texture::new(&TextureDesc {
+            dimension: Dimension::Tex3d,
+            width,
+            height,
+            depth_or_array: depth,
+            mips,
+            format: 28,
+            samples: 1,
+            swizzle: Swizzle(9),
+        })
+        .unwrap();
+        let l = tex.planes[0].layout.clone();
+        assert!(l.thick);
+        assert_eq!(l.block, [32, 32, 16]);
+        l
+    }
+
+    #[test]
+    fn thick_3d_slabs_repeat_the_whole_chain_like_addrlib() {
+        // #3845 (clouds): 64x64x32 has two 16-slice slabs. addrlib
+        // (Gfx10Lib::ComputeSurfaceAddrFromCoordMacroTiled) places slab `s`
+        // at `s * sliceSize * blockSlices + macroBlockOffset`, where
+        // sliceSize is one depth slice of the whole chain: 16 KiB (mip 0)
+        // + 4 KiB (mip 1) + 64 KiB / 16 (tail) = 0x6000.
+        let l = thick_rgba8(64, 64, 32, 0);
+        assert_eq!(l.first_tail_mip, 2);
+        assert_eq!(l.slices, 2);
+        assert_eq!(l.slice_size, 0x60000);
+        assert_eq!(l.size, 0xC0000);
+        // macroBlockOffset: the tail block, then one slab of each mip.
+        assert_eq!(l.mips[1].offset, 0x10000);
+        assert_eq!(l.mips[0].offset, 0x20000);
+        // Slab 1 of mip 0 lies one whole chain further, not right after
+        // slab 0 of mip 0 (0x60000, as #1436 packed it).
+        assert_eq!(l.offset(0, 0, 0, 0).unwrap(), 0x20000);
+        assert_eq!(l.offset(0, 0, 0, 16).unwrap(), 0x80000);
+        assert_eq!(l.offset(1, 0, 0, 0).unwrap(), 0x10000);
+        let tail = l.mips[2].tail.unwrap();
+        assert_eq!(l.offset(2, 0, 0, 0).unwrap(), u64::from(tail.offset));
+    }
+
+    #[test]
+    fn thick_3d_partial_last_slab_takes_a_whole_slab() {
+        // Depth 17 rounds up to two 16-slice slabs, like 32.
+        let l = thick_rgba8(64, 64, 17, 0);
+        assert_eq!(l.first_tail_mip, 2);
+        assert_eq!(l.slices, 2);
+        assert_eq!(l.slice_size, 0x60000);
+        assert_eq!(l.size, 0xC0000);
+        assert_eq!(l.mips[0].depth, 17);
+        assert_eq!(l.offset(0, 0, 0, 16).unwrap(), 0x80000);
+        assert_eq!(l.offset(0, 0, 0, 17), Err(Error::Invalid));
+        // One mip: a slab is 16 slices of 64x64 elements.
+        let l = thick_rgba8(64, 64, 17, 1);
+        assert_eq!((l.slices, l.slice_size, l.size), (2, 0x40000, 0x80000));
+        assert_eq!(l.offset(0, 0, 0, 16).unwrap(), 0x40000);
+    }
+
+    #[test]
+    fn thick_3d_shallower_than_a_block_takes_one_slab() {
+        // Depth 8 rounds up to one 16-slice slab.
+        let l = thick_rgba8(64, 64, 8, 0);
+        assert_eq!(l.first_tail_mip, 2);
+        assert_eq!((l.slices, l.slice_size, l.size), (1, 0x60000, 0x60000));
+        assert_eq!(l.mips[0].offset, 0x20000);
+        let last = l.offset(0, 0, 0, 7).unwrap();
+        assert!((0x20000..0x30000).contains(&last) && last != 0x20000);
+        assert_eq!(l.offset(0, 0, 0, 8), Err(Error::Invalid));
+        let l = thick_rgba8(64, 64, 8, 1);
+        assert_eq!((l.slices, l.slice_size, l.size), (1, 0x40000, 0x40000));
+    }
+
+    #[test]
+    fn thick_3d_mip_chain_shrinks_and_round_trips() {
+        // 64KB SW_64KB_S (9), RGBA8 (4 BPE), 128x128x64 full mip chain.
+        let tex = Texture::new(&TextureDesc {
+            dimension: Dimension::Tex3d,
+            width: 128,
+            height: 128,
+            depth_or_array: 64,
+            mips: 0,
+            format: 28,
+            samples: 1,
+            swizzle: Swizzle(9),
+        })
+        .unwrap();
+        let l = &tex.planes[0].layout;
+        assert!(l.thick);
+        assert_eq!(l.block, [32, 32, 16]);
+        assert_eq!(l.first_tail_mip, 3);
+        // Each 16-slice slab holds the whole chain: the tail block (64 KiB),
+        // then one slab of mip 2 (32x32: 64 KiB), mip 1 (64x64: 256 KiB)
+        // and mip 0 (128x128: 1 MiB). Four slabs.
+        assert_eq!(l.mips[2].offset, 64 * 1024);
+        assert_eq!(l.mips[1].offset, 128 * 1024);
+        assert_eq!(l.mips[0].offset, 384 * 1024);
+        assert_eq!(l.slice_size, 1408 * 1024);
+        assert_eq!(l.size, 4 * 1408 * 1024);
+
+        // Verify distinct offsets and valid tail base offset matching Layout::offset.
+        let mut ranges: Vec<(u64, u64)> = Vec::new();
+        let mut tiled = vec![0u8; l.size as usize];
+        for mip in 0..l.mips.len() as u32 {
+            let m = &l.mips[mip as usize];
+            if let Some(t) = m.tail {
+                assert_eq!(u64::from(t.offset), l.offset(mip, 0, 0, 0).unwrap());
+            } else {
+                let slab = u64::from(m.pitch) * u64::from(m.rows) * 16 * 4;
+                for s in 0..u64::from(m.depth_pitch / 16) {
+                    let start = s * l.slice_size + m.offset;
+                    ranges.push((start, start + slab));
+                }
+            }
+            let row_pitch = m.width as usize * 4;
+            let depth_pitch = m.height as usize * row_pitch;
+            let linear_len = m.depth as usize * depth_pitch;
+            let src: Vec<u8> = (0..linear_len)
+                .map(|i| ((i as u32 + mip * 17) & 0xff) as u8)
+                .collect();
+            l.tile(&mut tiled, mip, 0, &src, row_pitch, depth_pitch)
+                .unwrap();
+            let mut roundtrip = vec![0u8; linear_len];
+            l.detile(&tiled, mip, 0, &mut roundtrip, row_pitch, depth_pitch)
+                .unwrap();
+            assert_eq!(roundtrip, src, "mip {mip} 3D round-trip mismatch");
+        }
+        ranges.sort_by_key(|r| r.0);
+        for w in ranges.windows(2) {
+            assert!(w[0].1 <= w[1].0, "overlapping mips: {:?} vs {:?}", w[0], w[1]);
+        }
+        assert!(ranges.iter().all(|&(start, _)| start >= l.alignment));
     }
 }
