@@ -44,3 +44,6 @@ game-path.txt
 *.vkt
 *.vkt.*.partial
 /replay-output/
+
+# Personal notes for agents (machines, names).
+/CLAUDE.local.md

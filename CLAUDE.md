@@ -1,0 +1,51 @@
+# VODKA fork (eldavier888/vodka) — working notes
+
+The title (Xbox Series build 1.0.2.1) on Windows through VODKA, a Rust Xbox Series
+compatibility layer. This fork = upstream skuza-oss/vodka + PascalVODKA (GTX 10 support)
++ our own changes. AmericasLauncher builds `main` of this fork with
+`cargo +stable-x86_64-pc-windows-msvc build --release --workspace` (Rust 1.100.x).
+Machines, names and other personal notes go in `CLAUDE.local.md` (git-ignored), never here;
+the title is not named in this repository (AGENTS.md).
+
+## Rules
+- Every change must build with 0 warnings and 0 errors on stable (1.100.x) AND on the
+  pinned toolchain in rust-toolchain.toml. Warnings get fixed, not silenced.
+- Build and test the exact commit before pushing (`git status` clean first). Run
+  `cargo test` for crates that test on this machine.
+- Push to `main` of `eldavier888/vodka`; launchers pull from it.
+- Merges with upstream or other forks: after resolving, grep the result for code that
+  became unused (dead-code warnings after a merge often mean one side's fix was dropped).
+
+## Our changes (keep them through merges)
+- apps/larp/build.rs `runtimes()` + `profile_folder()`: downloads D3D12 Agility,
+  DLSS, Streamline next to vodka.exe via scripts/get-runtimes.ps1 (Cargo 1.100 puts
+  OUT_DIR one level deeper: find the `build` ancestor). On GTX 9/10 cards it also
+  copies PascalVODKA's meshemu `d3d12.dll` + `meshemu\` and downloads FSR.
+  `VODKA_SKIP_RUNTIMES` skips it.
+- apps/larp/src/main.rs `bundled_defaults()`: sets LARP_DLSS_PATH / LARP_FSR_PATH /
+  LARP_SKIP_SHADOW_MESH=far from files beside the exe when unset.
+  LARP_STREAM_BUDGET / LARP_CARD_BUDGET (MB) env fallbacks.
+- crates/larp-gpu/src/shader_replace.rs: replacement-shader folder lookup up two levels.
+- Cargo profile: codegen-units=1, target-cpu=x86-64-v3.
+- crates/larp-hle/src/settings.rs `NO_RT_DEFAULTS`: below ray-tracing tier 1.1 the
+  title's rt_* shadow options and bvh_quality are put at their lowest unless
+  settings.ini sets them.
+- crates/larp-hle/src/settings/menu.rs `row_hidden` / `hidden`: F10 leaves out options
+  nothing reads, RT options on GTX, and upscalers / generators / frame counts found
+  unavailable at start.
+- F9 overlay RAM row also shows PC memory used/total.
+
+## Where things are
+- Settings: `%LOCALAPPDATA%\larp\data\7952987A\settings.ini` ([picture], [untested]).
+- Game log: the launcher's run output; key lines: `card memory summary`
+  (card_mb vs budget_mb: over budget = stutter, missing textures), `dlssfg`,
+  `settings       the title's first settings apply`, `host ray tracing`.
+- F10 settings menu, F9 performance overlay.
+
+## Known open items
+- Candidate ports from LarpCity (no shared history, port by hand, one at a time,
+  test each): RT build range bound (NVIDIA Xid 13/109), D3D12 bounds guards,
+  load pipelines kept warm, mips made ahead of the drain, per-list draw counting,
+  draw-distance setting. From vodka-rdna: adaptive DirectStorage staging, sharded
+  texture-event pool, direct upload heap.
+- Merged through upstream v0.7.2 (389813d); check upstream for newer commits.
