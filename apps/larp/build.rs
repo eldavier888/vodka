@@ -65,8 +65,8 @@ fn profile_folder(out_dir: &Path) -> Option<&Path> {
 ///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository)
 ///   and the FidelityFX runtime. No other card gets the patch.
 ///
-/// Each step says what it did as a build warning; a step that fails is a
-/// warning too, never a failed build. `VODKA_SKIP_RUNTIMES` (any value)
+/// A step that worked says so in the build script's output (`cargo build
+/// -vv`); one that fails is a build warning, never a failed build. `VODKA_SKIP_RUNTIMES` (any value)
 /// turns all of it off.
 fn runtimes() {
     println!("cargo:rerun-if-env-changed=VODKA_SKIP_RUNTIMES");
@@ -110,7 +110,7 @@ fn runtimes() {
 
 fn report(what: &str, dest: &Path, done: Result<(), String>) {
     match done {
-        Ok(()) => println!("cargo:warning={what}: put in {}", dest.display()),
+        Ok(()) => println!("{what}: put in {}", dest.display()),
         Err(e) => println!("cargo:warning={what}: not put in place ({e}); see scripts\\get-runtimes.ps1"),
     }
 }
