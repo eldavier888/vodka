@@ -48,6 +48,19 @@ the title is not named in this repository (AGENTS.md).
 - apps/larp/build.rs stages the miss forms (`*.miss.dxil`, cards without ray tracing)
   beside the exe; the log must say `with_miss_form=5`.
 
+- crates/larp-shader/src/emit/bitcode/opt/values.rs (`LARP_PLACE_VALUES`): on Radeon,
+  one compute program (39f0e9aeb156a61c) no longer spills registers.
+
+## Checking shaders without the game or the card
+- `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
+  (7 min, this PC's card). `--list` with `LARP_EMIT_DUMP=<folder>` writes every shader, to
+  compare two builds byte for byte: run both and look only at what should change.
+- `LARP_HOST_AMD=1 LARP_HOST_MAX_WAVE=64` translates as on a Radeon; AMD's Radeon GPU
+  Analyzer (`rga -s dx12 --offline -c gfx1100|gfx1201`) then shows registers and scratch
+  memory. It has no RX 6000 target. `LARP_HOST_NVIDIA=1 LARP_HOST_MAX_WAVE=32`: GeForce;
+  with `LARP_RT_MISS=1`: a GTX 10.
+- Set `LARP_CACHE_DIR` and `LARP_DATA_DIR` to temporary folders for all of these.
+
 ## Where things are
 - Settings: `%LOCALAPPDATA%\larp\data\7952987A\settings.ini` ([picture], [untested]).
 - Game log: the launcher's run output; key lines: `card memory summary`

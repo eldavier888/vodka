@@ -1456,7 +1456,9 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
 /// it (sousatrashbin/larp #249), so the translated shader is used instead.
 /// `LARP_NVIDIA_SHADOW_REPLACE=1` forces the replacement, `0` always skips it.
 fn skip_nvidia_shadow_oom(hash: &str, stage: &str) -> bool {
-    if stage != "compute" || hash != "191ecaed66eea3b1" {
+    // (asking the host makes its device, which sets what the translator takes
+    // the card for: not for a translation as on another vendor's)
+    if stage != "compute" || hash != "191ecaed66eea3b1" || !larp_shader::emit::host_nvidia() {
         return false;
     }
     match std::env::var("LARP_NVIDIA_SHADOW_REPLACE").ok().as_deref().map(str::trim) {
