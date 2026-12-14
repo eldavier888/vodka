@@ -241,6 +241,8 @@ pub fn run(
     if host("LARP_HOST_AMD") && host("LARP_HOST_RX_9000") {
         larp_shader::emit::set_host_rx_9000(0x1002, 0x7550);
     }
+    // `LARP_HOST_INTEL=1`: as on an Intel Arc.
+    larp_shader::emit::set_host_intel(host("LARP_HOST_INTEL"));
     let dll = validate.then(Validator::default_path).flatten();
     if validate {
         Validator::load(dll.as_deref()).map_err(anyhow::Error::msg)?;

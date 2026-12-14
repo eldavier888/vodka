@@ -50,6 +50,19 @@ the title is not named in this repository (AGENTS.md).
 
 - crates/larp-shader/src/emit/bitcode/opt/values.rs (`LARP_PLACE_VALUES`): on Radeon,
   one compute program (39f0e9aeb156a61c) no longer spills registers.
+- crates/larp-shader/src/emit/mod.rs, Radeon defaults that differ from upstream's: RX 9000
+  has fast math that keeps NaN (`FINITE_CHECKS`, upstream PR #1157); the five pixel programs
+  that hang the card and the widened descriptor join are off (upstream PR #1632, there behind
+  `LARP_KILLS_GO_ON=rdna-exclusions`).
+- crates/larp-gpu/src/intel.rs: Intel Arc under Windows, ported from larp #6591 (upstream has
+  no Arc support on Windows). One flag, `larp_shader::emit::host_is_intel`, also drives the
+  translator's forms and the replacements' `*.intel.dxil` (`LARP_COMMITTED_GUARD` in
+  shaders/replace), which build.rs compiles only where the PC has an Arc or
+  `VODKA_INTEL_SHADERS` is set. `LARP_ARC_FIXES=0` turns it off. Never run on an Arc by us.
+  Left out: larp's allocator per list and list cut (its testers: 3 fps with, 20 to 25
+  without), emulated barycentrics (A-series).
+- Taken early from open upstream PRs: #2414, #2311, #2327, #2329, #2256. Drop ours when
+  upstream merges them.
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
@@ -57,8 +70,9 @@ the title is not named in this repository (AGENTS.md).
   compare two builds byte for byte: run both and look only at what should change.
 - `LARP_HOST_AMD=1 LARP_HOST_MAX_WAVE=64` translates as on a Radeon; AMD's Radeon GPU
   Analyzer (`rga -s dx12 --offline -c gfx1100|gfx1201`) then shows registers and scratch
-  memory. It has no RX 6000 target. `LARP_HOST_NVIDIA=1 LARP_HOST_MAX_WAVE=32`: GeForce;
-  with `LARP_RT_MISS=1`: a GTX 10.
+  memory. It has no RX 6000 target. `LARP_HOST_RX_9000=1` with it: an RX 9070.
+  `LARP_HOST_NVIDIA=1 LARP_HOST_MAX_WAVE=32`: GeForce; with `LARP_RT_MISS=1`: a GTX 10.
+  `LARP_HOST_INTEL=1 LARP_HOST_MAX_WAVE=32`: an Arc (build with `VODKA_INTEL_SHADERS=1`).
 - Set `LARP_CACHE_DIR` and `LARP_DATA_DIR` to temporary folders for all of these.
 
 ## Where things are

@@ -93,6 +93,7 @@ mod formatviews;
 mod halves;
 mod host;
 mod indirect;
+mod intel;
 mod meshemu;
 mod mvfg;
 pub mod list;

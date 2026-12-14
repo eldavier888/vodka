@@ -165,6 +165,30 @@ fn dual_source(t: &D3D12_RENDER_TARGET_BLEND_DESC) -> bool {
 /// with `E_INVALIDARG`. Expand shared blend descriptions so we can disable
 /// blending on those targets while preserving the other targets' settings.
 fn host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D12_BLEND_DESC {
+    let host = any_host_blend(blend, targets);
+    if crate::intel::xe2() { intel_blend(host, targets) } else { host }
+}
+
+/// `blend` with the colour targets it masks off written with what they hold
+/// ([`crate::intel::KEEP_WHAT_IS_THERE`]).
+fn intel_blend(blend: D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D12_BLEND_DESC {
+    let count = (targets.NumRenderTargets as usize).min(8);
+    let mut host = blend;
+    if !blend.IndependentBlendEnable.as_bool() {
+        host.IndependentBlendEnable = true.into();
+        host.RenderTarget = [blend.RenderTarget[0]; 8];
+    }
+    let mut masked = false;
+    for (target, &format) in host.RenderTarget.iter_mut().zip(&targets.RTFormats).take(count) {
+        if target.RenderTargetWriteMask == 0 && format != DXGI_FORMAT_UNKNOWN && !integer_format(format) {
+            *target = crate::intel::KEEP_WHAT_IS_THERE;
+            masked = true;
+        }
+    }
+    if masked { host } else { blend }
+}
+
+fn any_host_blend(blend: &D3D12_BLEND_DESC, targets: &D3D12_RT_FORMAT_ARRAY) -> D3D12_BLEND_DESC {
     let count = (targets.NumRenderTargets as usize).min(8);
     let per_target = blend.IndependentBlendEnable.as_bool();
     let blends = |i: usize| {

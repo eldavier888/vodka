@@ -1479,6 +1479,24 @@ pub(crate) fn wait_for_copy(list: &HostList, phase: Wait, src: &ID3D12Resource, 
 
 /// Records the wait `wait` of the layer's own into `list`: its global
 /// barrier ([`Wait::global`]).
+pub(crate) fn exposure(list: &HostList, flush: bool, wait: bool) {
+    // Everything before is done, and what it stored is seen, before compute work.
+    const FLUSH: Global = Global { sync: [SYNC_ALL, SYNC_COMPUTE_SHADING], access: [ACCESS_COMMON, ACCESS_COMMON] };
+    // Compute work that stores is done before compute work that reads or stores.
+    const WAIT: Global = Global {
+        sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+        access: [ACCESS_UNORDERED_ACCESS, ACCESS_UNORDERED_ACCESS],
+    };
+    for global in [flush.then_some(FLUSH), wait.then_some(WAIT)].into_iter().flatten() {
+        #[cfg(feature = "diagnostics")]
+        {
+            list.note_op(|| format!("wait (ours, before an exposure dispatch): global {}", global.text()));
+            other_barrier(list);
+        }
+        record(&list.list7, &[global], &[]);
+    }
+}
+
 pub(crate) fn wait(list: &HostList, wait: Wait) {
     #[cfg(feature = "diagnostics")]
     {

@@ -360,6 +360,12 @@ impl Drop for Heap {
             crate::draw::forget_heap(host);
             crate::memory::forget_heap(host);
         }
+        // An Intel card faults when the heap goes while lists that use it run.
+        if crate::intel::on()
+            && let Some(Some(host)) = self.host.take()
+        {
+            crate::host::retire(host);
+        }
     }
 }
 

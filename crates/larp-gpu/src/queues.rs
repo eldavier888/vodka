@@ -92,7 +92,9 @@ pub(crate) fn async_compute() -> bool {
         let on = !one()
             && match std::env::var("LARP_ASYNC_COMPUTE").ok().as_deref().map(str::trim) {
                 Some("0" | "off" | "false" | "no" | "OFF" | "FALSE" | "NO") => false,
-                _ => true,
+                Some(v) if !v.is_empty() => true,
+                // Intel Arc cards lose the device with it (upstream #1362).
+                _ => !crate::intel::on(),
             };
         if on {
             tracing::info!("host queues: true async compute queue enabled (LARP_ASYNC_COMPUTE=1)");

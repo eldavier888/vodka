@@ -3094,6 +3094,31 @@ pub fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+static HOST_IS_INTEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tells the translator whether the host GPU is an Intel card under Windows, whose
+/// compiler and driver need forms of their own (LarpCity #6591): a ray query's committed
+/// hit read only where there is one, a fence before group memory is read or written, bytes
+/// shuffled by bit field extracts, and killed pixels leaving at the kill.
+pub fn set_host_intel(on: bool) {
+    HOST_IS_INTEL.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_host_intel`] said the host GPU is an Intel card under Windows.
+pub fn host_is_intel() -> bool {
+    #[cfg(test)]
+    if let Some(intel) = TEST_HOST_INTEL.get() {
+        return intel;
+    }
+    HOST_IS_INTEL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// For tests on this thread: [`host_is_intel`]'s answer.
+    pub(super) static TEST_HOST_INTEL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
 static HOST_RDNA2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells the translator whether the host GPU is an RX 6000 card (RDNA 2,
@@ -9150,8 +9175,22 @@ impl<'a> Lower<'a> {
             self.lds_counts[usize::from(left)] += 1;
             lds_barrier = !left;
         }
-        if live.is_none() || lds_barrier {
+        // A console wave's lanes run in step, so one reads what another wrote without a
+        // barrier of the program's. Intel's compiler reorders the two halves of a wave: the
+        // shadow atlas drew random 8x8 tiles (MaxiMaster3557, larp #2246).
+        let lds_fence = !self.split_lds
+            && host_is_intel()
+            && self.x.native.stage == HwStage::Cs
+            && self.s.lds_dwords > 0
+            && matches!(inst.fields, Fields::Ds { .. })
+            && !(name.starts_with("ds_swizzle") || name.contains("permute"));
+        if live.is_none() || lds_barrier || lds_fence {
             self.close_span();
+        }
+        if lds_fence {
+            // (group memory, with no wait for the group)
+            let (mode, void) = (self.s.m.i32(8), self.s.t.void);
+            self.s.op(self.cur, "barrier", Attr::NoDuplicate, void, 80, &[mode]);
         }
         if lds_barrier {
             // the two host waves of a console wave meet before each LDS access: what the other
@@ -15465,9 +15504,16 @@ impl<'a> Lower<'a> {
                         0..=7 => {
                             let (src, n) = if pick < 4 { (b, pick) } else { (a, pick - 4) };
                             let sh = k(self, 8 * n);
-                            let t = self.s.m.bin(c, Bin::LShr, src, sh);
-                            let ff = k(self, 0xFF);
-                            self.s.m.bin(c, Bin::And, t, ff)
+                            if host_is_intel() {
+                                // (Ubfe) Intel's compiler makes a wrong byte swap of the shifts
+                                // and masks of a whole reversal.
+                                let (k8, i32t) = (k(self, 8), self.s.t.i32);
+                                self.s.op(c, "tertiary.i32", Attr::ReadNone, i32t, 52, &[k8, sh, src])
+                            } else {
+                                let t = self.s.m.bin(c, Bin::LShr, src, sh);
+                                let ff = k(self, 0xFF);
+                                self.s.m.bin(c, Bin::And, t, ff)
+                            }
                         }
                         8..=11 => {
                             let src = if pick < 10 { b } else { a };

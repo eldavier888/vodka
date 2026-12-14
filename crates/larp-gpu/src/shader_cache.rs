@@ -288,6 +288,10 @@ pub(crate) fn hash_amd_settings(hash: &mut blake3::Hasher) {
             hash.update(&[0]);
         }
     }
+    // The forms for an Intel card (`crate::intel`): no other card's key holds it.
+    if larp_shader::emit::host_is_intel() {
+        hash.update(b"intel");
+    }
 }
 
 fn build() -> &'static [u8; 32] {

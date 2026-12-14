@@ -6304,6 +6304,9 @@ impl State {
             let all = |n: [u32; 3]| n.iter().map(|n| u64::from(*n)).product();
             crate::list::note_dispatch_x(all(asked), all([x, y, z]));
         }
+        for stage in &p.stages {
+            crate::intel::before_dispatch(list, &stage.shader.hash);
+        }
         #[cfg(feature = "diagnostics")]
         list.note_op(|| self.op_text(format!("dispatch {x}x{y}x{z}"), true));
         #[cfg(not(feature = "diagnostics"))]
@@ -7552,6 +7555,9 @@ impl State {
             list.bump_indirect_epoch();
             // SAFETY: an open list with everything set. List7 inherits DispatchMesh.
             unsafe { list.list7.DispatchMesh(x, 1, 1) };
+            if crate::intel::leave_mesh(&list.list) {
+                self.host_pipeline = 0;
+            }
             #[cfg(feature = "diagnostics")]
             crate::passrec::after(list, recorded);
             #[cfg(feature = "diagnostics")]
@@ -10980,6 +10986,9 @@ impl State {
                     counter.as_ref().map_or(0, |(s, at)| s.offset(*at)),
                 )
             }
+        }
+        if kind == MESH && crate::intel::leave_mesh(&list.list) {
+            self.host_pipeline = 0;
         }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);

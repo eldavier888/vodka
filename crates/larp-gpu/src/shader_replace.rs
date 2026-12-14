@@ -221,11 +221,15 @@ struct File {
     /// Its miss form, `<hash>.<stage>.miss.dxil`: the same program with every
     /// trace a miss and no structure bound, taken in its place under
     /// `LARP_RT_MISS=1` (cards that make no structures).
-    miss: Option<MissForm>,
+    miss: Option<Form>,
+    /// Its form for an Intel card under Windows, `<hash>.<stage>.intel.dxil`: the same
+    /// program and interface with a ray query's committed hit read only where there is one
+    /// (`larp_shader::emit::host_is_intel`). Built where the PC has such a card (`build.rs`).
+    intel: Option<Form>,
 }
 
-/// A replacement's miss form ([`File::miss`]).
-struct MissForm {
+/// Another form of a replacement ([`File::miss`], [`File::intel`]).
+struct Form {
     path: PathBuf,
     bytes: Vec<u8>,
     digest_set: bool,
@@ -563,6 +567,13 @@ impl Replacements {
                 hash.update(&(m.bytes.len() as u64).to_le_bytes());
                 hash.update(&m.bytes);
             }
+            if larp_shader::emit::host_is_intel()
+                && let Some(form) = &file.intel
+            {
+                hash.update(b"intel");
+                hash.update(&(form.bytes.len() as u64).to_le_bytes());
+                hash.update(&form.bytes);
+            }
             hash.update(&(file.cbvs.len() as u64).to_le_bytes());
             for &(b_reg, slot, entry) in &file.cbvs {
                 hash.update(&[b_reg, slot]);
@@ -670,6 +681,9 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
     let (misses, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths
         .into_iter()
         .partition(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with(".miss.dxil")));
+    let (intels, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths
+        .into_iter()
+        .partition(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with(".intel.dxil")));
     for path in paths {
         match load_file(&path, bundled) {
             Ok((key, file)) => {
@@ -862,12 +876,27 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
                     return Err("a miss form that binds a structure".to_owned());
                 }
                 files.get_mut(&key).expect("checked above").miss =
-                    Some(MissForm { path: path.clone(), bytes, digest_set, bindings });
+                    Some(Form { path: path.clone(), bytes, digest_set, bindings });
                 Ok(())
             });
         if let Err(why) = attached {
             refused += 1;
             tracing::warn!(file = %path.display(), "shader replacement miss form refused: {why}");
+        }
+    }
+    for path in intels {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        let attached = key(name, ".intel.dxil")
+            .ok_or_else(|| "not named <16 lower-case hex digits>.<vertex|pixel|compute|mesh>.intel.dxil".to_owned())
+            .and_then(|(hash, stage, kind)| {
+                let file = files.get_mut(&(hash, stage)).ok_or("no usable replacement beside it")?;
+                let (bytes, digest_set, bindings) = container(&path, stage, kind, in_bundled_dir(&path))?;
+                file.intel = Some(Form { path: path.clone(), bytes, digest_set, bindings });
+                Ok(())
+            });
+        if let Err(why) = attached {
+            refused += 1;
+            tracing::warn!(file = %path.display(), "shader replacement Intel form refused: {why}");
         }
     }
     files.retain(|_, file| {
@@ -885,6 +914,7 @@ fn read(dir: &Path, bundled: bool) -> Result<Replacements, String> {
         folder = %dir.display(),
         usable = files.len(),
         with_miss_form = files.values().filter(|f| f.miss.is_some()).count(),
+        with_intel_form = files.values().filter(|f| f.intel.is_some()).count(),
         with_structure_views = files.values().filter(|f| !f.views.is_empty()).count(),
         with_interface = files.values().filter(|f| f.interface.is_some()).count(),
         refused,
@@ -1255,6 +1285,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
         tuavs: Vec::new(),
         interface: None,
         miss: None,
+        intel: None,
     };
     Ok(((hash, stage), file))
 }
@@ -1504,10 +1535,12 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         };
         miss = Some(m);
     }
+    let intel = file.intel.as_ref().filter(|_| larp_shader::emit::host_is_intel());
     let (path, bytes, digest_set, bindings, views, heap): (&'static Path, &Vec<u8>, bool, &Vec<Binding>, &[View], bool) =
-        match miss {
-            Some(m) => (m.path.as_path(), &m.bytes, m.digest_set, &m.bindings, &[], false),
-            None => (file.path.as_path(), &file.bytes, file.digest_set, &file.bindings, &file.views, file.heap),
+        match (miss, intel) {
+            (Some(m), _) => (m.path.as_path(), &m.bytes, m.digest_set, &m.bindings, &[], false),
+            (None, Some(i)) => (i.path.as_path(), &i.bytes, i.digest_set, &i.bindings, &file.views, file.heap),
+            (None, None) => (file.path.as_path(), &file.bytes, file.digest_set, &file.bindings, &file.views, file.heap),
         };
     let mut with = match with_views(host, views) {
         Ok(with) => with,
@@ -1669,7 +1702,11 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         structure_views = %views_text(views),
         heap_structures = heap,
         positions = if miss.is_none() && reads_positions(file) { "read" } else { "not read" },
-        form = if miss.is_some() { "miss (LARP_RT_MISS=1: every trace misses)" } else { "full" },
+        form = match (miss.is_some(), intel.is_some()) {
+            (true, _) => "miss (LARP_RT_MISS=1: every trace misses)",
+            (false, true) => "full, for an Intel card",
+            (false, false) => "full",
+        },
         interface = %interface(host),
         "shader replaced"
     );
@@ -2000,6 +2037,7 @@ mod tests {
             tuavs: Vec::new(),
             interface: None,
             miss: None,
+            intel: None,
         }
     }
 
@@ -2243,6 +2281,7 @@ mod tests {
             tsrv_shift_dword: None,
             tuavs,
             miss: None,
+            intel: None,
         };
         let mut promoted_file = make_file("2dc364df5d3278b8.compute.dxil", vec![(128, 0, 0)], Vec::new());
         let plain_file = make_file("1111222233334444.compute.dxil", Vec::new(), Vec::new());

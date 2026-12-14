@@ -7,6 +7,11 @@ pub fn without_mesh_shaders(names: &[String]) -> Option<&String> {
     names.iter().find(|name| ["GTX 10", "GTX 9", "TITAN X", "TITAN V"].iter().any(|family| name.contains(family)))
 }
 
+/// Whether one of the adapters is an Intel Arc.
+pub fn intel_arc(names: &[String]) -> bool {
+    names.iter().any(|name| name.contains("Intel") && name.contains("Arc"))
+}
+
 /// The optional runtimes (`scripts\get-runtimes.ps1` components) for these
 /// adapters, past Direct3D, DLSS and Streamline:
 ///
@@ -20,7 +25,7 @@ pub fn optional_runtimes(names: &[String]) -> Vec<&'static str> {
     if !any("RTX 40") && !any("RTX 50") {
         wanted.push("FSR");
     }
-    if any("Intel") && any("Arc") {
+    if intel_arc(names) {
         wanted.push("XeSS");
     }
     wanted.push("SDL3");

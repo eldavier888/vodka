@@ -137,7 +137,7 @@ pub use lower::{
     host_float_bits, host_max_wave, host_uses_wave32, set_host_max_wave, host_nvidia,
     set_host_nvidia, promote_bindings_enabled, root_budget_guard, with_promote_cbvs_disabled,
 };
-pub use lower::{bvh_fences_enabled, coherent_views_enabled, heap_first_lane_enabled, host_is_amd, set_host_amd};
+pub use lower::{bvh_fences_enabled, coherent_views_enabled, heap_first_lane_enabled, host_is_amd, set_host_amd, host_is_intel, set_host_intel};
 pub use lower::{host_is_rdna2, set_host_rdna2};
 pub use rect::rect_list_gs;
 pub use shader::{
@@ -841,12 +841,13 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
 
 /// Whether killed pixels leave at the kill rather than go on with their quad: on AMD hosts,
 /// where the other form lost the device seconds into the world (larp #353, #430; why AMD's
-/// driver faults on it is not known). `LARP_NO_LIVE_QUADS`: `1` on, `0` off.
+/// driver faults on it is not known), and on Intel cards under Windows, whose compiler reads
+/// a null pointer making such pipelines (larp #2246). `LARP_NO_LIVE_QUADS`: `1` on, `0` off.
 pub fn no_live_quads() -> bool {
     match std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
         Some("1") => true,
         Some("0") => false,
-        _ => lower::host_is_amd(),
+        _ => lower::host_is_amd() || lower::host_is_intel(),
     }
 }
 
