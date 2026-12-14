@@ -237,6 +237,10 @@ pub fn run(
     // `LARP_HOST_AMD=1`: as on a Radeon, to look at what its players get (and
     // put it through AMD's offline compiler) without one.
     larp_shader::emit::set_host_amd(host("LARP_HOST_AMD"));
+    // `LARP_HOST_RX_9000=1` with it: as on an RX 9070, whose fast math differs.
+    if host("LARP_HOST_AMD") && host("LARP_HOST_RX_9000") {
+        larp_shader::emit::set_host_rx_9000(0x1002, 0x7550);
+    }
     let dll = validate.then(Validator::default_path).flatten();
     if validate {
         Validator::load(dll.as_deref()).map_err(anyhow::Error::msg)?;

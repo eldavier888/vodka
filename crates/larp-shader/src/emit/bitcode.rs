@@ -336,6 +336,8 @@ pub(crate) struct Module {
     /// Allows contracting single-use same-block non-strict `fmul + fadd` into
     /// `dx.op.tertiary.f32(FMad)` during optimisation (enabled by `Shader::finish`).
     allow_fmad_contract: bool,
+    /// Fast math keeps NaN and infinity (`emit::FINITE_CHECKS`).
+    finite_checks: bool,
     /// Pixel blocks where the lowerer proved the quad executes together.
     whole_quad: HashSet<usize>,
     /// A pixel program ([`Self::set_pixel_stage`]): what the passes of
@@ -613,6 +615,11 @@ impl Module {
                 mark(v, cone, &mut work);
             });
         }
+    }
+
+    /// Writes fast math without `nnan` and `ninf` (`emit::FINITE_CHECKS`).
+    pub fn set_finite_checks(&mut self, on: bool) {
+        self.finite_checks = on;
     }
 
     /// Enables safe non-strict `fmul + fadd -> FMad` contraction in
@@ -2245,7 +2252,9 @@ impl Module {
                             && matches!(self.types[inst.ty.0 as usize], TypeDef::Float)
                             && matches!(op, Bin::Add | Bin::Sub | Bin::Mul | Bin::SDiv)
                         {
-                            w.record(2, &[rel(*a), rel(*b), op.code(), 0x1f]);
+                            // `FINITE_CHECKS`: without `nnan` (2) and `ninf` (4).
+                            let flags = if self.finite_checks { 0x19 } else { 0x1f };
+                            w.record(2, &[rel(*a), rel(*b), op.code(), flags]);
                         } else {
                             w.record(2, &[rel(*a), rel(*b), op.code()]);
                         }

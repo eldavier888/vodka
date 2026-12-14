@@ -218,10 +218,18 @@ pub(crate) const FAST_FP: u32 = 512;
 /// multiply elsewhere as programs without a check do.
 pub(crate) const CLASS_CONE_MUL: u32 = 16384;
 
+/// With [`FAST_FP`]: f32 arithmetic is written with the fast-math flags that
+/// keep NaN and infinity (`UnsafeAlgebra | nsz | arcp`), without the two that
+/// let a driver take neither to happen (`nnan`, `ninf`). AMD's compiler drops
+/// the title's own checks for them otherwise, and one bad value then spreads
+/// through the light (upstream PR #1157, tried on an RX 9070 XT).
+pub(crate) const FINITE_CHECKS: u32 = 32768;
+
 static RX_9000: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-// VGLALALA, vodka-rdna #76. Keep v0.7.0's default pass mask on the
-// reported RX 9070 and 9060 families. Don't infer it for unknown PCI IDs.
+// VGLALALA, vodka-rdna #76: the reported RX 9070 and 9060 families, where
+// math without any fast-math flag hung the card. Don't infer it for unknown
+// PCI IDs.
 fn rx_9000_device(vendor: u32, device: u32) -> bool {
     vendor == 0x1002 && matches!(device, 0x7550 | 0x7590)
 }
@@ -235,9 +243,10 @@ pub fn set_host_rx_9000(vendor: u32, device: u32) -> bool {
 
 /// The lowering and clean-up passes that run before DXIL is written.
 /// `LARP_SHADER_OPT`:
-/// - unset: every pass except fast floating-point math on AMD devices
-///   outside the RX 9000 allowlist. `LARP_AMD_FAST_FP=0/1` overrides both
-///   fast passes on AMD.
+/// - unset: every pass except fast floating-point math on AMD devices. The
+///   RX 9000 allowlist keeps the fast math that respects NaN and infinity
+///   (512 with 32768). `LARP_AMD_FAST_FP=0/1` turns all fast math off or on
+///   for every AMD card.
 /// - `0`: disable all optional passes.
 /// - a number (decimal or `0x` hex): those passes; 1 dead code, 2 constants
 ///   and identities, 4 one instruction for one value, 8 what a branch taken
@@ -258,6 +267,7 @@ pub fn set_host_rx_9000(vendor: u32, device: u32) -> bool {
 ///   4096 coalescing contiguous raw SRV loads (`WIDE`) and Wave32 cooperative
 ///   interval scan loop rewriting.
 ///   8192 raw SRV load reuse across write-free dominated blocks (`DOM_LOADS`).
+///   32768 with 512, fast-math flags that keep NaN and infinity.
 ///
 /// Part of the translation: the shader cache keys on it (`larp-gpu`'s
 /// does).
@@ -291,7 +301,11 @@ impl ShaderPasses {
         let radeon = shader_passes(mask, fast, true);
         // Both masks already honor an explicit LARP_SHADER_OPT. Only a
         // recognized AMD override should replace the family default.
-        let rx_9000 = if lighting_override(fast).is_some() { radeon } else { other };
+        let rx_9000 = if lighting_override(fast).is_some() || explicit_mask(mask).is_some() {
+            radeon
+        } else {
+            radeon | FAST_FP | FINITE_CHECKS
+        };
         Self { other, radeon, rx_9000 }
     }
 }
@@ -304,22 +318,26 @@ fn lighting_override(value: Option<&str>) -> Option<bool> {
     }
 }
 
-/// Adapted from VGLALALA/vodka-rdna 91aa79c. Fast math can spread NaN/Inf
-/// through indirect lighting on Radeon. A valid explicit mask still wins.
-fn shader_passes(value: Option<&str>, amd_fast: Option<&str>, amd: bool) -> u32 {
-    let parsed = value
+/// `LARP_SHADER_OPT` as a number, when it is one.
+fn explicit_mask(value: Option<&str>) -> Option<u32> {
+    value
         .map(str::trim)
         .and_then(|v| match v.strip_prefix("0x") {
             Some(hex) => u32::from_str_radix(hex, 16).ok(),
             None => v.parse().ok(),
-        });
+        })
+}
+
+/// Adapted from VGLALALA/vodka-rdna 91aa79c. Fast math can spread NaN/Inf
+/// through indirect lighting on Radeon. A valid explicit mask still wins.
+fn shader_passes(value: Option<&str>, amd_fast: Option<&str>, amd: bool) -> u32 {
     let all = bitcode::opt::ALL | FAST_MUL_LEGACY | FAST_FP | CLASS_CONE_MUL;
     let default = if amd && lighting_override(amd_fast) != Some(true) {
         all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL)
     } else {
         all
     };
-    parsed.map_or(default, |n| n & all)
+    explicit_mask(value).map_or(default, |n| n & (all | FINITE_CHECKS))
 }
 
 #[cfg(test)]
@@ -366,7 +384,7 @@ fn amd_lighting_masks_only_fast_math_unless_explicitly_requested() {
 }
 
 #[test]
-fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
+fn rx_9000_passes_keep_nan_safe_fast_math_and_honor_explicit_settings() {
     for id in [0x7550, 0x7590] {
         assert!(rx_9000_device(0x1002, id));
         assert!(!rx_9000_device(0x10de, id));
@@ -377,7 +395,12 @@ fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
     let all = shader_passes(None, None, false);
     let strict = all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL);
     for mask in [None, Some(""), Some("bad")] {
-        for fast in [None, Some(""), Some("invalid"), Some("1"), Some(" ON ")] {
+        for fast in [None, Some(""), Some("invalid")] {
+            let passes = ShaderPasses::new(mask, fast);
+            assert_eq!(passes.rx_9000, strict | FAST_FP | FINITE_CHECKS);
+            assert_eq!((passes.other, passes.radeon), (all, strict));
+        }
+        for fast in [Some("1"), Some(" ON ")] {
             assert_eq!(ShaderPasses::new(mask, fast).rx_9000, all);
         }
         for fast in ["0", "false", " OFF "] {
@@ -389,6 +412,8 @@ fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
         let passes = ShaderPasses::new(Some("0x100"), fast);
         assert_eq!((passes.other, passes.radeon, passes.rx_9000), (256, 256, 256));
     }
+    // The safe form can be asked for on any card.
+    assert_eq!(shader_passes(Some("0x8200"), None, false), FAST_FP | FINITE_CHECKS);
 }
 
 /// `LARP_SHADER_LOOP_LIMIT`'s value; the default when it is unset,
