@@ -3,6 +3,12 @@
 //! Before building, use `-- --skip shipped_replacements` to check just the source invariants.
 //! A new executable still changes the manifest identity. These checks guard the
 //! formats and key inputs, not actual driver acceptance or a warm launch.
+//!
+//! Fork: the four checks that compare sources and compiled files with
+//! upstream's published package are ignored. Our translator, replacement
+//! shaders and miss forms differ from it on purpose, and the cache keys hash
+//! them, so our first start after a change translates again. `disk_formats`
+//! holds for us too.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -94,6 +100,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+#[ignore = "pins upstream's own v0.7.2 package, which this fork's shaders differ from"]
 fn translation_inputs() {
     // build() hashes both the translator and shader_cache.rs itself.
     pin(
@@ -133,6 +140,7 @@ fn section<'a>(source: &'a str, start: &str, end: &str) -> &'a str {
 }
 
 #[test]
+#[ignore = "pins upstream's own v0.7.2 package, which this fork's shaders differ from"]
 fn pipeline_keys() {
     pin(
         "warm identity",
@@ -196,6 +204,7 @@ fn pipeline_keys() {
 }
 
 #[test]
+#[ignore = "pins upstream's own v0.7.2 package, which this fork's shaders differ from"]
 fn replacement_inputs() {
     // A stale build tree must not hide a source edit, addition or removal.
     let dir = repo().join("shaders/replace");
@@ -264,6 +273,7 @@ fn sha256(dir: &Path, names: &[String]) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "pins upstream's own v0.7.2 package, which this fork's shaders differ from"]
 fn shipped_replacements() {
     let package = std::env::var_os("VODKA_SHADER_REPLACE_DIR");
     let dir = package
