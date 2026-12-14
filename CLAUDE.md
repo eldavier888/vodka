@@ -57,4 +57,6 @@ the title is not named in this repository (AGENTS.md).
 - Checked 2026-12-14, nothing to port: RT build range bound (#6369; ours is
   `build_write_size` + `capacity`), PSO retries after device loss (#4682), per-list draw
   counts (#6453; ours are sharded). Ported: D3D12 refused-call guards (#6533).
-- Merged through upstream v0.7.2 (389813d); check upstream for newer commits.
+- Merged through upstream v0.7.3 (8ae22b0); check upstream for newer commits, and its
+  issue tracker for regressions, before merging a release made the same day (v0.7.2 drew
+  black squares on RTX 40 cards).
