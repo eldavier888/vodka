@@ -61,7 +61,8 @@ the title is not named in this repository (AGENTS.md).
   `VODKA_INTEL_SHADERS` is set. `LARP_ARC_FIXES=0` turns it off. Never run on an Arc by us.
   Left out: larp's allocator per list and list cut (its testers: 3 fps with, 20 to 25
   without), emulated barycentrics (A-series).
-- Taken early from open upstream PRs: #2414, #2311, #2327, #2329, #2256. Drop ours when
+- Taken early from open upstream PRs: #2414, #2311, #2327, #2329, #2256, and for less CPU
+  time #2258, #2239, #2229, #2037, #2057, #1616. Drop ours when
   upstream merges them.
 
 ## Checking shaders without the game or the card
