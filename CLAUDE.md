@@ -20,7 +20,8 @@ the title is not named in this repository (AGENTS.md).
 - apps/larp/build.rs `runtimes()` + `profile_folder()`: downloads D3D12 Agility,
   DLSS, Streamline next to vodka.exe via scripts/get-runtimes.ps1 (Cargo 1.100 puts
   OUT_DIR one level deeper: find the `build` ancestor). On GTX 9/10 cards it also
-  copies PascalVODKA's meshemu `d3d12.dll` + `meshemu\` and downloads FSR.
+  copies PascalVODKA's meshemu `d3d12.dll` + `meshemu\`. build_support/cards.rs picks the
+  other downloads by card: FSR unless RTX 40/50, XeSS for Arc, SDL3 always.
   `VODKA_SKIP_RUNTIMES` skips it.
 - apps/larp/src/main.rs `bundled_defaults()`: sets LARP_DLSS_PATH / LARP_FSR_PATH /
   LARP_SKIP_SHADOW_MESH=far from files beside the exe when unset.
@@ -50,8 +51,10 @@ the title is not named in this repository (AGENTS.md).
 
 ## Known open items
 - Candidate ports from LarpCity (no shared history, port by hand, one at a time,
-  test each): RT build range bound (NVIDIA Xid 13/109), D3D12 bounds guards,
-  load pipelines kept warm, mips made ahead of the drain, per-list draw counting,
-  draw-distance setting. From vodka-rdna: adaptive DirectStorage staging, sharded
+  test each): load pipelines kept warm, mips made ahead of the drain, draw-distance
+  setting (#6574). From vodka-rdna: adaptive DirectStorage staging, sharded
   texture-event pool, direct upload heap.
+- Checked 2026-12-14, nothing to port: RT build range bound (#6369; ours is
+  `build_write_size` + `capacity`), PSO retries after device loss (#4682), per-list draw
+  counts (#6453; ours are sharded). Ported: D3D12 refused-call guards (#6533).
 - Merged through upstream v0.7.2 (389813d); check upstream for newer commits.

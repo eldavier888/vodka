@@ -29,10 +29,13 @@ use std::time::SystemTime;
 
 #[path = "build_support/shader_output.rs"]
 mod shader_output;
+#[path = "build_support/cards.rs"]
+mod cards;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build_support/shader_output.rs");
+    println!("cargo:rerun-if-changed=build_support/cards.rs");
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKVersion,DATA");
         println!("cargo:rustc-link-arg-bins=/EXPORT:D3D12SDKPath,DATA");
@@ -62,8 +65,10 @@ fn profile_folder(out_dir: &Path) -> Option<&Path> {
 ///   `D3D12\D3D12Core.dll` is not there;
 /// - on a card without mesh shaders (GTX 9 / 10, TITAN X / V, by the display
 ///   adapter's name): the mesh shader patch from `third-party\meshemu`
-///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository)
-///   and the FidelityFX runtime. No other card gets the patch.
+///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository).
+///   No other card gets the patch;
+/// - FidelityFX, XeSS and SDL3, as the card has a use for them
+///   ([`cards::optional_runtimes`]).
 ///
 /// A step that worked says so in the build script's output (`cargo build
 /// -vv`); one that fails is a build warning, never a failed build. `VODKA_SKIP_RUNTIMES` (any value)
@@ -88,7 +93,6 @@ fn runtimes() {
     }
     let patch = dest.join("d3d12.dll");
     let converter = dest.join("meshemu").join("tools").join("meshemu-conv.exe");
-    let fsr = dest.join("fsr").join("amd_fidelityfx_loader_dx12.dll");
     // The stand-in light's tested values, which `bundled_defaults` names; a
     // file already there is the player's.
     let light = || {
@@ -98,14 +102,11 @@ fn runtimes() {
         }
     };
     light();
-    if patch.is_file() && converter.is_file() && fsr.is_file() {
-        return;
-    }
-    let Some(card) = card_without_mesh_shaders() else {
-        return;
-    };
-    let from = repo.join("third-party").join("meshemu");
-    if !patch.is_file() || !converter.is_file() {
+    let names = adapter_names();
+    if let Some(card) = cards::without_mesh_shaders(&names)
+        && (!patch.is_file() || !converter.is_file())
+    {
+        let from = repo.join("third-party").join("meshemu");
         let copied = std::fs::copy(from.join("d3d12.dll"), &patch)
             .map(|_| ())
             .and_then(|()| copy_folder(&from.join("meshemu"), &dest.join("meshemu")))
@@ -113,8 +114,16 @@ fn runtimes() {
         report(&format!("mesh shader patch for {card}"), &dest, copied);
         light();
     }
-    if !fsr.is_file() {
-        report("FidelityFX", &dest, get_runtimes(&repo, &dest, "FSR"));
+    // One at a time: a download that fails leaves the others their turn.
+    for component in cards::optional_runtimes(&names) {
+        let there = match component {
+            "FSR" => dest.join("fsr").join("amd_fidelityfx_loader_dx12.dll"),
+            "XeSS" => dest.join("xess").join("libxess.dll"),
+            _ => dest.join("SDL3.dll"),
+        };
+        if !there.is_file() {
+            report(component, &dest, get_runtimes(&repo, &dest, component));
+        }
     }
 }
 
@@ -142,19 +151,15 @@ fn get_runtimes(repo: &Path, dest: &Path, components: &str) -> Result<(), String
     Err(said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message").trim().to_string())
 }
 
-/// The name of this PC's display adapter when it is of a family without
-/// mesh shaders (`crates/larp-gpu/src/meshemu.rs`), as Windows names it.
-fn card_without_mesh_shaders() -> Option<String> {
+/// The names of this PC's display adapters, as Windows has them; none when it
+/// does not answer.
+fn adapter_names() -> Vec<String> {
     let run = Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_VideoController).Name"])
         .stdin(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    String::from_utf8_lossy(&run.stdout)
-        .lines()
-        .map(str::trim)
-        .find(|name| ["GTX 10", "GTX 9", "TITAN X", "TITAN V"].iter().any(|family| name.contains(family)))
-        .map(str::to_string)
+        .output();
+    let Ok(run) = run else { return Vec::new() };
+    String::from_utf8_lossy(&run.stdout).lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect()
 }
 
 fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {

@@ -1326,6 +1326,7 @@ fn unlike(dst: This, src: This) -> bool {
 extern "system" fn copy_resource(this: This, dst: This, src: This) {
     let _zone = larp_tracy::zone_fine!("list: copy resource");
     corner_ends(this);
+    use windows::core::Interface;
     let Some(list) = host_list(this) else {
         return;
     };
@@ -1333,7 +1334,8 @@ extern "system" fn copy_resource(this: This, dst: This, src: This) {
         crate::resource::host_resource(dst),
         crate::resource::host_resource(src),
     ) {
-        if unlike(dst, src) {
+        // A resource onto itself changes nothing, and D3D12 refuses the list.
+        if to.as_raw() == from.as_raw() || unlike(dst, src) {
             return;
         }
         // A source the title fills holds what its statements put there
@@ -1372,6 +1374,24 @@ pub(crate) struct CopyLocation {
     resource: This,
     kind: u32,
     footprint: crate::resource::PlacedFootprint,
+}
+
+/// Whether a copy within one subresource, of `source_box` to `(x, y, z)`, is
+/// one D3D12 refuses (and the list with it): all of it, an empty box, or a box
+/// that overlaps where it goes. These three checks and `dsv_clear_flags`,
+/// `resolve_range_fits` are ported from larpcity/larp #6533 (f9b22d54,
+/// ExzoTikStyle, GPL-3.0-or-later).
+fn copy_onto_itself(x: u32, y: u32, z: u32, source_box: Option<[u32; 6]>) -> bool {
+    let Some([left, top, front, right, bottom, back]) = source_box else {
+        return true;
+    };
+    if left >= right || top >= bottom || front >= back {
+        return true;
+    }
+    let meets = |from: u32, to: u32, at: u32| {
+        u64::from(from) < u64::from(at) + u64::from(to - from) && at < to
+    };
+    meets(left, right, x) && meets(top, bottom, y) && meets(front, back, z)
 }
 
 /// Texture to texture on the GPU; buffer to texture through an upload
@@ -1471,6 +1491,15 @@ extern "system" fn copy_texture_region(
         let Some(texture) = crate::resource::host_resource(src.resource) else {
             return;
         };
+        // (both name a subresource by its index, which lies where a footprint has its offset)
+        if to.as_raw() == texture.as_raw()
+            && dst.kind != FOOTPRINT
+            && dst.footprint.offset as u32 == src.footprint.offset as u32
+            // SAFETY: null, or the title's box, laid out as the host's.
+            && copy_onto_itself(x, y, z, unsafe { source_box.as_ref() }.copied())
+        {
+            return;
+        }
         #[cfg(feature = "diagnostics")]
         if crate::texture::title_written(texture) {
             crate::texture::used(src.resource);
@@ -1880,6 +1909,13 @@ extern "system" fn clear_rtv(
     }
 }
 
+/// The planes a depth clear names (1 depth, 2 stencil); none is a call D3D12
+/// refuses, and that clears nothing.
+fn dsv_clear_flags(flags: u32) -> Option<i32> {
+    let planes = (flags & 3) as i32;
+    (planes != 0).then_some(planes)
+}
+
 /// `ClearDepthStencilView(handle, flags, depth, stencil, count, rects)`;
 /// flags: 1 depth, 2 stencil.
 extern "system" fn clear_dsv(
@@ -1893,6 +1929,7 @@ extern "system" fn clear_dsv(
 ) {
     let _zone = larp_tracy::zone_fine!("list: clear");
     use windows::Win32::Graphics::Direct3D12::D3D12_CLEAR_FLAGS;
+    let Some(planes) = dsv_clear_flags(flags) else { return };
     let (Some(list), Some(record)) = (host_list(this), crate::descriptor::dsv_record(handle))
     else {
         return;
@@ -1931,7 +1968,7 @@ extern "system" fn clear_dsv(
     // SAFETY: an open list, a fresh view of a live texture.
     unsafe {
         list.list
-            .ClearDepthStencilView(dsv, D3D12_CLEAR_FLAGS(flags as i32 & 3), depth, stencil, rects)
+            .ClearDepthStencilView(dsv, D3D12_CLEAR_FLAGS(planes), depth, stencil, rects)
     };
 }
 
@@ -2081,6 +2118,13 @@ extern "system" fn end_query(this: This, heap: This, kind: u32, index: u32) {
     }
 }
 
+/// Whether `count` results of `bytes` each fit a buffer of `size` from
+/// `offset`, which D3D12 wants on 8 bytes.
+fn resolve_range_fits(offset: u64, count: u64, bytes: u64, size: u64) -> bool {
+    offset.is_multiple_of(8)
+        && count.checked_mul(bytes).and_then(|all| offset.checked_add(all)).is_some_and(|end| end <= size)
+}
+
 /// `ResolveQueryData(heap, type, first, count, buffer, offset)`: writes
 /// each query's result into the buffer once the list has run. Occlusion
 /// counts (0) of an occlusion heap are the answers the host counted
@@ -2109,7 +2153,7 @@ extern "system" fn resolve_queries(
         return;
     };
     if let Some((answers, at)) = crate::query::resolved(heap, kind, first, count) {
-        if offset + at.len() as u64 * 8 > size {
+        if !resolve_range_fits(offset, at.len() as u64, 8, size) {
             return;
         }
         if let Some(list) = host_list(this) {
@@ -2129,7 +2173,7 @@ extern "system" fn resolve_queries(
         PIPELINE_STATISTICS => (Written::Value(0), 88),
         _ => (Written::Value(0), 16),
     };
-    if offset + u64::from(count) * bytes > size {
+    if !resolve_range_fits(offset, u64::from(count), bytes, size) {
         return;
     }
     for i in 0..u64::from(count) {
@@ -3079,3 +3123,45 @@ pub(crate) fn submitted_as(this: This) -> This {
 
 #[cfg(test)]
 mod wait_tests;
+
+#[cfg(test)]
+mod refused_call_tests {
+    use super::{copy_onto_itself, dsv_clear_flags, resolve_range_fits};
+
+    #[test]
+    fn a_copy_within_a_subresource_runs_only_between_boxes_that_do_not_meet() {
+        assert!(copy_onto_itself(64, 0, 0, None));
+        for empty in [[0, 0, 0, 0, 16, 1], [8, 0, 0, 4, 16, 1], [0, 16, 0, 16, 16, 1], [0, 0, 2, 16, 16, 1]] {
+            assert!(copy_onto_itself(64, 64, 0, Some(empty)), "{empty:?}");
+        }
+        let tile = Some([0, 0, 0, 64, 64, 1]);
+        for (x, y, z) in [(64, 0, 0), (0, 64, 0), (0, 0, 1)] {
+            assert!(!copy_onto_itself(x, y, z, tile), "{x},{y},{z}");
+        }
+        assert!(!copy_onto_itself(0, 0, 0, Some([64, 0, 0, 128, 64, 1])));
+        for (x, y) in [(0, 0), (32, 32), (63, 63)] {
+            assert!(copy_onto_itself(x, y, 0, tile), "{x},{y}");
+        }
+        // Near the top of the range the end of the destination does not wrap.
+        assert!(!copy_onto_itself(u32::MAX - 2, 0, 0, Some([0, 0, 0, 8, 1, 1])));
+        assert!(copy_onto_itself(u32::MAX - 4, 0, 0, Some([u32::MAX - 8, 0, 0, u32::MAX, 1, 1])));
+    }
+
+    #[test]
+    fn a_depth_clear_names_a_plane() {
+        assert_eq!([0, 0x8000_0000, 0xffff_fffc].map(dsv_clear_flags), [None; 3]);
+        assert_eq!([1, 2, 3, u32::MAX].map(dsv_clear_flags), [Some(1), Some(2), Some(3), Some(3)]);
+    }
+
+    #[test]
+    fn resolved_results_lie_aligned_inside_their_buffer() {
+        assert!(resolve_range_fits(0, 4, 8, 32));
+        assert!(resolve_range_fits(16, 2, 8, 32));
+        assert!(resolve_range_fits(0, 1, 88, 88));
+        assert!(resolve_range_fits(8, 0, 8, 8));
+        assert!(!resolve_range_fits(4, 1, 8, 32));
+        assert!(!resolve_range_fits(24, 2, 8, 32));
+        assert!(!resolve_range_fits(u64::MAX - 7, 1, 8, u64::MAX));
+        assert!(!resolve_range_fits(0, u64::MAX, 88, u64::MAX));
+    }
+}
