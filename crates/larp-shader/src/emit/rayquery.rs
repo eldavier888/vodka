@@ -911,7 +911,7 @@ mod tests {
                     return Err(format!("SM {:#x} only", sm.HighestShaderModel.0));
                 }
                 // SAFETY: the test's device outlives the host it makes.
-                Ok(unsafe { Host::with_creator(device, crate::emit::host::create_pipeline) })
+                Ok(Host::with_creator(device, crate::emit::host::create_pipeline))
             }
         }
 
