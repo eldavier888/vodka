@@ -54,9 +54,15 @@ the title is not named in this repository (AGENTS.md).
   test each): load pipelines kept warm, mips made ahead of the drain, draw-distance
   setting (#6574). From vodka-rdna: adaptive DirectStorage staging, sharded
   texture-event pool, direct upload heap.
+- Checked 2026-12-14, left out on purpose: alias pool sharing on 12 GB cards (larp #6272,
+  upstream PR #1265). Saves 1.5 to 2.5 GB but draws purple fringes at water (upstream
+  #322); `LARP_ALIAS_SHARE=1` turns it on. Look again when #322 is fixed.
 - Checked 2026-12-14, nothing to port: RT build range bound (#6369; ours is
   `build_write_size` + `capacity`), PSO retries after device loss (#4682), per-list draw
-  counts (#6453; ours are sharded). Ported: D3D12 refused-call guards (#6533).
+  counts (#6453; ours are sharded). pager small-page budget
+  (#6584), shader ISA rounding (#2095). Ported: D3D12 refused-call guards (#6533), alias
+  views after a hidden write (#6697), file reads into the fed heap (#6653), console lines
+  that cannot be written (#2755), own upscaler past two thirds (#6755).
 - Merged through upstream v0.7.3 (8ae22b0); check upstream for newer commits, and its
   issue tracker for regressions, before merging a release made the same day (v0.7.2 drew
   black squares on RTX 40 cards).

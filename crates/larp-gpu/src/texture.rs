@@ -286,12 +286,16 @@ pub(crate) fn alias(list: &HostList, placed: This, source: This) -> bool {
     };
     let first = list.first_use(placed as usize);
     // Copied at the list's first use of the view and again after a write
-    // of the source in the list (its last use is then another than this
-    // read). The copy stands where the title reads the view: the source in
+    // of the source in the list: its count of writes is then another than at
+    // the last copy. (Its last use alone does not tell: a read between the
+    // write and this one hides the write.) The copy stands where the title reads the view: the source in
     // a layout shaders read it in, which holds a copy's read
     // (`crate::barriers`); the view's own texture is one the title does
     // not track, in the common layout, which holds the copy's write.
-    let written = crate::resource::host_side(source).is_some_and(|(copy, _)| list.uses(source, &copy, COPY_SOURCE));
+    let written = crate::resource::host_side(source).is_some_and(|(copy, _)| {
+        let used = list.uses(source, &copy, COPY_SOURCE);
+        list.alias_stale(placed as usize, &copy) || used
+    });
     if !first && !written {
         return true;
     }

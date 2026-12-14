@@ -11,6 +11,16 @@
 //! Resolution order for every import: an implementation in [`modules`],
 //! then the host if [`HostPolicy`] allows that DLL, then `Missing`.
 
+/// `println!` for this crate, which does not panic when the line cannot be
+/// written ([`larp_core::out`]): from a hook the title calls that ends the
+/// game. Before the modules, so all of them use it; tests keep the standard one.
+#[cfg(not(test))]
+macro_rules! println {
+    ($($line:tt)*) => {
+        ::larp_core::out::stdout(format_args!($($line)*))
+    };
+}
+
 pub mod firstperson;
 mod host;
 pub mod modules;

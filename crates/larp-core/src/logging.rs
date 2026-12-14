@@ -94,6 +94,7 @@ fn subscriber(filter: EnvFilter, path: Option<&Path>) -> impl tracing::Subscribe
             .and_then(|path| match open_log(path) {
                 Ok(file) => Some(
                     tracing_subscriber::fmt::layer()
+                        .log_internal_errors(false)
                         .with_ansi(false)
                         .with_writer(Mutex::new(file)),
                 ),
@@ -107,6 +108,8 @@ fn subscriber(filter: EnvFilter, path: Option<&Path>) -> impl tracing::Subscribe
         .with(filter)
         .with(
             tracing_subscriber::fmt::layer()
+                // (its report of a line it could not write is an `eprintln!`, which then panics)
+                .log_internal_errors(false)
                 .with_ansi(coloured())
                 .with_target(true)
                 .with_writer(std::io::stderr),

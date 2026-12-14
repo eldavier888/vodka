@@ -449,9 +449,14 @@ fn own_scale_waits(upscaler: u32, scale: u64, taken: u64) -> bool {
 /// Asks for a render size of `numerator / denominator` of the output size
 /// on the title's own upscaler, or (`None`) for the title's own two thirds.
 /// From any thread, taken at the title's next frame reset.
+///
+/// No more than the two thirds: the title sizes that upscaler's resources for
+/// them, and at 1/1 it read through a null pointer at title+0xbfb84c right
+/// after the start, every start, as the setting is kept (larpcity/larp #6755,
+/// 1f6ca798, which leaves the title's sizes at every scale).
 pub fn ask_own_scale(ratio: Option<(u32, u32)>) {
     let packed = match ratio {
-        Some((n, d)) if n > 0 && d > 0 && n <= d => u64::from(n) << 32 | u64::from(d),
+        Some((n, d)) if n > 0 && d > 0 && u64::from(n) * 3 <= u64::from(d) * 2 => u64::from(n) << 32 | u64::from(d),
         _ => 0,
     };
     OWN_SCALE.store(packed, Relaxed);
@@ -484,6 +489,22 @@ fn own_sizes_at(packed: u64, width: i32, height: i32) -> Option<((i32, i32), (i3
 #[cfg(test)]
 mod own_scale_tests {
     use super::{DLSS, OWN, own_scale_waits, own_sizes_at};
+
+    #[test]
+    fn the_titles_own_upscaler_is_never_asked_past_its_two_thirds() {
+        let sizes = |ratio| {
+            super::ask_own_scale(ratio);
+            let sizes = super::own_sizes(2560, 1440);
+            super::ask_own_scale(None);
+            sizes
+        };
+        for past in [(1, 1), (3, 4), (77, 100)] {
+            assert_eq!(sizes(Some(past)), None, "{past:?}");
+        }
+        assert_eq!(sizes(Some((1, 2))), Some(((1280, 720), (2560, 1440))));
+        assert_eq!(sizes(Some((2, 3))), Some(((1706, 960), (2560, 1440))));
+        assert_eq!(sizes(None), None);
+    }
 
     #[test]
     fn a_scale_change_the_block_does_not_show_still_resets_the_frame() {

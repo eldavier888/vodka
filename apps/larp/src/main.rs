@@ -3,6 +3,23 @@
 //! Every command reads the user's own files and writes only to stdout or to
 //! the user's cache directory (outside the repository).
 
+/// `println!` for this crate, which does not panic when the line cannot be
+/// written ([`larp_core::out`]): from a hook the title calls that ends the
+/// game. Before the modules, so all of them use it; tests keep the standard one.
+#[cfg(not(test))]
+macro_rules! println {
+    ($($line:tt)*) => {
+        ::larp_core::out::stdout(format_args!($($line)*))
+    };
+}
+/// `eprintln!` likewise.
+#[cfg(not(test))]
+macro_rules! eprintln {
+    ($($line:tt)*) => {
+        ::larp_core::out::stderr(format_args!($($line)*))
+    };
+}
+
 mod agility;
 mod census;
 mod copyback;

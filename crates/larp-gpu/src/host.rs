@@ -2578,6 +2578,8 @@ pub(crate) struct HostList {
     /// texture the list names alive until it is reset, even if the title
     /// releases the resource first.
     named: Mutex<FastMap<usize, Named>>,
+    /// What the views placed in those textures' memory hold ([`HostList::alias_stale`]).
+    alias_copies: Mutex<AliasCopies>,
     /// The layouts the list's title barriers leave their textures in, in
     /// recorded order: host copy, subresource range, host layout. Applied
     /// to the textures when the list is submitted
@@ -2814,12 +2816,50 @@ struct Named {
     /// A command of the list writes it, or a barrier of the title's in the
     /// list takes it to a layout the title writes it in.
     write: bool,
+    /// How many of those there were.
+    writes: u64,
 }
 
 impl Named {
     fn of(copy: &std::sync::Arc<crate::resource::HostTexture>) -> Named {
-        Named { _copy: copy.clone(), last: 0, seen: 0, write: false }
+        Named { _copy: copy.clone(), last: 0, seen: 0, write: false, writes: 0 }
     }
+
+    /// Notes a write of it, if `write`.
+    fn wrote(&mut self, write: bool) {
+        self.write |= write;
+        self.writes += u64::from(write);
+    }
+}
+
+/// What a list last copied into each view placed in another texture's memory
+/// (`crate::texture::alias`), by the view: that texture's host copy, and its
+/// writes ([`Named::writes`]) then. After larpcity/larp #6697 (98b6413d,
+/// GPL-3.0-or-later).
+#[derive(Default)]
+struct AliasCopies(std::collections::HashMap<usize, (usize, u64)>);
+
+impl AliasCopies {
+    /// Whether `view` does not hold `source` as of `writes`; it is taken to
+    /// from now on, as the caller copies it when this says so.
+    fn stale(&mut self, view: usize, source: usize, writes: u64) -> bool {
+        self.0.insert(view, (source, writes)) != Some((source, writes))
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn an_alias_is_copied_again_after_a_write_that_a_read_hides() {
+    let mut copies = AliasCopies::default();
+    assert!(copies.stale(1, 10, 0));
+    // Reads of the source do not count as writes.
+    assert!(!copies.stale(1, 10, 0));
+    // A write, then any number of reads, then the view.
+    assert!(copies.stale(1, 10, 1));
+    assert!(!copies.stale(1, 10, 1));
+    // Another view of the source, and another source, are their own.
+    assert!(copies.stale(2, 10, 1));
+    assert!(copies.stale(1, 11, 1));
 }
 
 /// The host states in which a texture is written (target, unordered
@@ -8083,6 +8123,7 @@ impl Host {
                 used_lately_wanted: Default::default(),
                 scratch: Mutex::default(),
                 named: Mutex::default(),
+                alias_copies: Mutex::default(),
                 entries: Mutex::default(),
                 hudless: AtomicU64::new(0),
                 away: Mutex::default(),
@@ -12764,6 +12805,7 @@ impl HostList {
         self.zones.reset();
         if dirty & DIRTY_NAMED != 0 {
             self.named.lock().unwrap_or_else(|e| e.into_inner()).clear();
+            self.alias_copies.lock().unwrap_or_else(|e| e.into_inner()).0.clear();
             for u in &self.used_lately_copy {
                 u.store(0, Ordering::Relaxed);
             }
@@ -12998,7 +13040,7 @@ impl HostList {
             }
             let new = n.seen & wanted != wanted || wanted == 0 && before != class;
             n.seen |= wanted;
-            n.write |= write;
+            n.wrote(write);
             if cacheable {
                 self.used_lately_wanted[slot].store(wanted, Ordering::Relaxed);
                 self.used_lately_copy[slot].store(copy_ptr, Ordering::Relaxed);
@@ -13027,6 +13069,15 @@ impl HostList {
             self.texture_writes.fetch_add(1, Ordering::Relaxed);
         }
         true
+    }
+
+    /// Whether the list wrote `source` since it last copied it into `view`, a
+    /// view placed in its memory ([`AliasCopies::stale`]): the caller copies it
+    /// when so. After [`HostList::uses`] of `source`.
+    pub(crate) fn alias_stale(&self, view: usize, source: &std::sync::Arc<crate::resource::HostTexture>) -> bool {
+        let source = std::sync::Arc::as_ptr(source) as usize;
+        let writes = self.named.lock().unwrap_or_else(|e| e.into_inner()).get(&source).map_or(0, |n| n.writes);
+        self.alias_copies.lock().unwrap_or_else(|e| e.into_inner()).stale(view, source, writes)
     }
 
     /// How often a texture the list names went from another use to one
@@ -13076,7 +13127,7 @@ impl HostList {
         self.mark_dirty(DIRTY_NAMED | DIRTY_ENTRIES);
         {
             let mut named = self.named.lock().unwrap_or_else(|e| e.into_inner());
-            named.entry(std::sync::Arc::as_ptr(copy) as usize).or_insert_with(|| Named::of(copy)).write |= written;
+            named.entry(std::sync::Arc::as_ptr(copy) as usize).or_insert_with(|| Named::of(copy)).wrote(written);
         }
         self.entries.lock().unwrap_or_else(|e| e.into_inner()).push((copy.clone(), sub, layout));
     }
@@ -13216,7 +13267,7 @@ impl HostList {
                 self.mark_dirty(DIRTY_NAMED);
                 self.named.lock().unwrap_or_else(|e| e.into_inner())
                     .entry(std::sync::Arc::as_ptr(depth) as usize)
-                    .or_insert_with(|| Named::of(depth)).write = true;
+                    .or_insert_with(|| Named::of(depth)).wrote(true);
                 return true;
             }
         }
@@ -13255,7 +13306,7 @@ impl HostList {
         if !colour {
             self.mark_dirty(DIRTY_NAMED);
             let mut named = self.named.lock().unwrap_or_else(|e| e.into_inner());
-            named.entry(std::sync::Arc::as_ptr(depth) as usize).or_insert_with(|| Named::of(depth)).write = true;
+            named.entry(std::sync::Arc::as_ptr(depth) as usize).or_insert_with(|| Named::of(depth)).wrote(true);
         }
         crate::cardzones::own(self, "layer: depth textures and their twins");
         self.own_use(&twin.colour, if colour { COPY_DEST } else { COPY_SOURCE });
