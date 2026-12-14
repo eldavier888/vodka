@@ -873,7 +873,7 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(all(windows, feature = "host"))]
     #[test]
     fn ray_valid_clamps_negative_tmin_and_rejects_nan_or_negative_tmax_on_gpu() {
         use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
@@ -1187,9 +1187,36 @@ mod tests {
                     D3D12_HEAP_TYPE_READBACK,
                     D3D12_RESOURCE_STATE_COPY_DEST,
                 );
+                // The host binds a root UAV slot below 64 as a one-descriptor table
+                // (`Host::root_signature_for`), so the target needs a raw view in a heap.
+                let views: ID3D12DescriptorHeap = device
+                    .CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
+                        Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+                        NumDescriptors: 1,
+                        Flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+                        NodeMask: 0,
+                    })
+                    .expect("descriptor heap");
+                device.CreateUnorderedAccessView(
+                    &target,
+                    None,
+                    Some(&D3D12_UNORDERED_ACCESS_VIEW_DESC {
+                        Format: DXGI_FORMAT_R32_TYPELESS,
+                        ViewDimension: D3D12_UAV_DIMENSION_BUFFER,
+                        Anonymous: D3D12_UNORDERED_ACCESS_VIEW_DESC_0 {
+                            Buffer: D3D12_BUFFER_UAV {
+                                NumElements: 16,
+                                Flags: D3D12_BUFFER_UAV_FLAG_RAW,
+                                ..Default::default()
+                            },
+                        },
+                    }),
+                    views.GetCPUDescriptorHandleForHeapStart(),
+                );
+                list.SetDescriptorHeaps(&[Some(views.clone())]);
                 list.SetComputeRootSignature(&root);
                 list.SetPipelineState(&pso);
-                list.SetComputeRootUnorderedAccessView(1, target.GetGPUVirtualAddress());
+                list.SetComputeRootDescriptorTable(1, views.GetGPUDescriptorHandleForHeapStart());
                 for (idx, (_, ud, _, _)) in cases.iter().enumerate() {
                     list.SetComputeRoot32BitConstants(0, 8, ud.as_ptr().cast(), 0);
                     list.Dispatch(1, 1, 1);
