@@ -210,7 +210,25 @@ enum Console {
     SeriesS,
 }
 
+/// Fork: a plain cargo build has no launcher to name the DLSS folder. When
+/// `LARP_DLSS_PATH` is unset and `dlss\nvngx_dlss.dll` is beside the
+/// executable (where `scripts\get-runtimes.ps1` and the build put it), that
+/// folder is named, as the launcher would.
+fn bundled_dlss() {
+    if std::env::var_os("LARP_DLSS_PATH").is_some_and(|p| !p.is_empty()) {
+        return;
+    }
+    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("dlss"))) else {
+        return;
+    };
+    if dir.join("nvngx_dlss.dll").is_file() {
+        // SAFETY: the first statement of `main`, before any other thread is started.
+        unsafe { std::env::set_var("LARP_DLSS_PATH", &dir) };
+    }
+}
+
 fn main() -> Result<()> {
+    bundled_dlss();
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();
