@@ -204,9 +204,11 @@ enum Command {
         /// Actually start the title. Without it, stop after binding.
         #[arg(long)]
         execute: bool,
-        /// The console model the title sees (device type, memory).
-        #[arg(long, value_enum, default_value_t = Console::SeriesX)]
-        console: Console,
+        /// The console model the title sees (device type, memory). Without
+        /// it, `LARP_CONSOLE` (`x` or `s`), else by the card's memory:
+        /// Series S under 12 GB, Series X from there.
+        #[arg(long, value_enum)]
+        console: Option<Console>,
         /// Target in MB for lowering texture and geometry category budgets,
         /// relative to the console's streaming pool. The native total pool
         /// stays available for required loads. The title drops levels to fit
@@ -252,7 +254,11 @@ enum Console {
 /// `dlss\nvngx_dlss.dll` as `LARP_DLSS_PATH`, and
 /// `fsr\amd_fidelityfx_loader_dx12.dll` as `LARP_FSR_PATH`. With the mesh
 /// shader patch there (`d3d12.dll`, a card without mesh shaders),
-/// `LARP_SKIP_SHADOW_MESH=far` as PascalVODKA's own launch script sets it.
+/// PascalVODKA's settings for those cards, as its own launch script
+/// (`Run-Pascal.cmd`) has them: far shadow mesh draws left out, the
+/// indirect-light stand-in on (interiors are dark without it), and the three
+/// indirect-light programs left out that walk ray-tracing structures nothing
+/// builds there, which leaves grain indoors.
 fn bundled_defaults() {
     let Some(beside) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
         return;
@@ -268,9 +274,55 @@ fn bundled_defaults() {
     if unset("LARP_SKIP_SHADOW_MESH") && beside.join("d3d12.dll").is_file() {
         defaults.push(("LARP_SKIP_SHADOW_MESH", "far".into()));
     }
+    if beside.join("d3d12.dll").is_file() {
+        for (name, value) in [
+            ("LARP_AMBIENT", "0.8"),
+            ("LARP_AMBIENT_ASIDE", "1"),
+            ("LARP_SKIP_PIPELINES", "f22a76fcb967ee59,b58eb3ca6ee46427,f607780aa8e502d0"),
+        ] {
+            if unset(name) {
+                defaults.push((name, value.into()));
+            }
+        }
+        let live = beside.join("ambient-live.txt");
+        if unset("LARP_AMBIENT_LIVE") && live.is_file() {
+            defaults.push(("LARP_AMBIENT_LIVE", live.into()));
+        }
+    }
     for (name, value) in defaults {
         // SAFETY: the first statement of `main`, before any other thread is started.
         unsafe { std::env::set_var(name, value) };
+    }
+}
+
+/// `LARP_CONSOLE`'s console, for a launcher that cannot pass `--console`.
+fn console_word(word: &str) -> Option<Console> {
+    match word.trim().to_ascii_lowercase().as_str() {
+        "x" | "series-x" => Some(Console::SeriesX),
+        "s" | "series-s" => Some(Console::SeriesS),
+        _ => None,
+    }
+}
+
+/// Fork: the console of a run that names none with `--console`.
+fn default_console() -> Console {
+    if let Some(word) = std::env::var("LARP_CONSOLE").ok().filter(|v| !v.trim().is_empty()) {
+        if let Some(console) = console_word(&word) {
+            return console;
+        }
+        tracing::warn!(word, "LARP_CONSOLE: expects x or s; the card's memory decides");
+    }
+    let Some((console, memory)) = larp_hle::console::for_this_card() else {
+        return Console::SeriesX;
+    };
+    tracing::info!(
+        console = console.name(),
+        card_mb = memory >> 20,
+        "console chosen by the card's memory (--console or LARP_CONSOLE=x|s names one)"
+    );
+    match console {
+        larp_hle::console::Console::SeriesX => Console::SeriesX,
+        larp_hle::console::Console::SeriesS => Console::SeriesS,
     }
 }
 
@@ -377,6 +429,7 @@ fn main() -> Result<()> {
             let from_env = |name: &str| std::env::var(name).ok().and_then(|v| v.trim().parse::<u64>().ok());
             let stream_budget = stream_budget.or_else(|| from_env("LARP_STREAM_BUDGET"));
             let card_budget = card_budget.or_else(|| from_env("LARP_CARD_BUDGET"));
+            let console = console.unwrap_or_else(default_console);
             run::run(&exe, unimplemented, strict, execute, console, stream_budget, card_budget, &title_args)
         }
         Command::Config => show_config(),
@@ -426,6 +479,20 @@ mod tests {
             assert_eq!(help.kind(), ErrorKind::DisplayHelp, "{name}");
         }
         assert!(Cli::try_parse_from(["vodka", "nv_profile"]).is_err());
+    }
+
+    #[test]
+    fn a_run_names_its_console_or_leaves_it_to_the_card() {
+        let console = |args: &[&str]| match Cli::try_parse_from([&["vodka", "run", "title.exe"], args].concat()) {
+            Ok(Cli { command: Command::Run { console, .. } }) => console,
+            _ => panic!("{args:?}"),
+        };
+        assert!(console(&[]).is_none());
+        assert!(matches!(console(&["--console", "series-s"]), Some(Console::SeriesS)));
+        assert!(matches!(console(&["--console", "series-x"]), Some(Console::SeriesX)));
+        assert!(matches!(console_word(" S "), Some(Console::SeriesS)));
+        assert!(matches!(console_word("series-x"), Some(Console::SeriesX)));
+        assert!(console_word("one").is_none());
     }
 
     #[test]

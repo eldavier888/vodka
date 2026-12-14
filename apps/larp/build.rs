@@ -89,6 +89,15 @@ fn runtimes() {
     let patch = dest.join("d3d12.dll");
     let converter = dest.join("meshemu").join("tools").join("meshemu-conv.exe");
     let fsr = dest.join("fsr").join("amd_fidelityfx_loader_dx12.dll");
+    // The stand-in light's tested values, which `bundled_defaults` names; a
+    // file already there is the player's.
+    let light = || {
+        let (from, to) = (repo.join("ambient-live.txt"), dest.join("ambient-live.txt"));
+        if patch.is_file() && !to.exists() {
+            report("indirect light settings", &dest, std::fs::copy(from, to).map(|_| ()).map_err(|e| e.to_string()));
+        }
+    };
+    light();
     if patch.is_file() && converter.is_file() && fsr.is_file() {
         return;
     }
@@ -102,6 +111,7 @@ fn runtimes() {
             .and_then(|()| copy_folder(&from.join("meshemu"), &dest.join("meshemu")))
             .map_err(|e| e.to_string());
         report(&format!("mesh shader patch for {card}"), &dest, copied);
+        light();
     }
     if !fsr.is_file() {
         report("FidelityFX", &dest, get_runtimes(&repo, &dest, "FSR"));

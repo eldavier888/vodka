@@ -113,6 +113,8 @@ $env:LARP_FRAME_RATE = '60'
 
 Run `.\vodka.exe config` to see the active data and cache paths. On Windows they default to `%LOCALAPPDATA%\larp\data` and `%LOCALAPPDATA%\larp\cache`. Set `LARP_DATA_DIR` and `LARP_CACHE_DIR` to use other locations outside the source checkout.
 
+Without `--console`, the console mode follows the card: Series S under 12 GB of video memory, Series X from there. `--console series-x` or `LARP_CONSOLE=x` (or `s`) chooses it yourself.
+
 ### GTX 10 settings
 
 Pick the layer's own frame generator; nothing else is Pascal-specific:

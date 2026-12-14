@@ -1995,6 +1995,21 @@ fn hardware_adapter(desc: &DXGI_ADAPTER_DESC1) -> bool {
         && (desc.VendorId, desc.DeviceId) != (0x1414, 0x8c)
 }
 
+/// The most memory of its own any hardware adapter has, in bytes, without
+/// making a device: asked before the title starts (`crate::console`).
+pub(crate) fn card_memory() -> Option<u64> {
+    // SAFETY: plain DXGI enumeration; each descriptor is of a live adapter.
+    unsafe {
+        let factory = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0)).ok()?;
+        (0..)
+            .map_while(|index| factory.EnumAdapters1(index).ok())
+            .filter_map(|adapter| adapter.GetDesc1().ok())
+            .filter(hardware_adapter)
+            .map(|desc| desc.DedicatedVideoMemory as u64)
+            .max()
+    }
+}
+
 type SelectedDevice = (ID3D12Device, IDXGIAdapter1, DXGI_ADAPTER_DESC1);
 
 /// Use the launcher's high-performance ordering. Older DXGI and some

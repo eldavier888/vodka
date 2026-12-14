@@ -80,6 +80,13 @@ fn open_log(path: &Path) -> anyhow::Result<File> {
     Ok(File::create(path)?)
 }
 
+/// Colour codes only where a person sees them: not in a file or a launcher's
+/// pipe, where they split the fields a reader looks for, nor with `NO_COLOR`.
+fn coloured() -> bool {
+    use std::io::IsTerminal;
+    std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
+}
+
 fn subscriber(filter: EnvFilter, path: Option<&Path>) -> impl tracing::Subscriber + Send + Sync {
     // Proton can lose stderr. Keep both outputs under the same level and target filters.
     let file_layer =
@@ -100,6 +107,7 @@ fn subscriber(filter: EnvFilter, path: Option<&Path>) -> impl tracing::Subscribe
         .with(filter)
         .with(
             tracing_subscriber::fmt::layer()
+                .with_ansi(coloured())
                 .with_target(true)
                 .with_writer(std::io::stderr),
         )
