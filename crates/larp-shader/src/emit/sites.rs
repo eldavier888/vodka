@@ -93,6 +93,12 @@ pub fn set_host_no_rt(on: bool) {
     HOST_NO_RT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether the device was found below ray-tracing tier 1.1 ([`HOST_NO_RT`]); false
+/// until the device is made.
+pub fn host_no_rt() -> bool {
+    HOST_NO_RT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// `LARP_SOFT_RT=1` (off by default): no site is substituted, so every program keeps its
 /// BVH walk and the node test runs in software ([`super::intersect`]). Real lighting on a
 /// card without ray tracing, at the shader cores' cost. One of [`crate::SWITCHES`].

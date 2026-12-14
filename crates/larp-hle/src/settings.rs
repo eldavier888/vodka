@@ -918,6 +918,26 @@ fn ask_render_scale(o: &Opt) {
 /// # Safety
 /// `block` must be the title's settings block, [`BLOCK_SIZE`] bytes,
 /// writable, and not read by another thread meanwhile.
+/// The title's ray-traced shadow options and the value they take, unless the
+/// file or the environment sets them, on a card below ray-tracing tier 1.1
+/// (GTX 10 and older): there every ray of those passes misses
+/// (`larp_shader::emit::sites::host_no_rt`), so the passes cost frame time and
+/// give nothing but leaked light and speckles indoors. Their lowest values.
+const NO_RT_DEFAULTS: &[(&str, f64)] = &[
+    ("rt_directional_shadows", 0.0),
+    ("rt_local_shadows", 0.0),
+    ("rt_lod_light_shadows", 0.0),
+    ("rt_dynamic_shadows", 0.0),
+    ("bvh_quality", 0.0),
+];
+
+fn no_rt_default(key: &str) -> Option<f64> {
+    if !larp_shader::emit::sites::host_no_rt() {
+        return None;
+    }
+    NO_RT_DEFAULTS.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
+}
+
 pub unsafe fn applying(block: *mut u8) {
     // Vibration & Haptics Strength, confirmed at all 11 positions in
     // 1.0.2.1. The title copies this u32 at +0x1d708fe. Observe it even
@@ -943,6 +963,22 @@ pub unsafe fn applying(block: *mut u8) {
             continue;
         };
         match o.written() {
+            None if let Some(v) = no_rt_default(o.def.key) => {
+                // The title's own value is the one before ours went in.
+                if o.title.is_none() {
+                    o.title = Some(was);
+                }
+                if (was - v).abs() > 1e-6 {
+                    // SAFETY: as below, writable (the caller).
+                    unsafe { put(block, o.def.target, v) };
+                    ours.push(format!(
+                        "{} {} (no ray-tracing tier 1.1; the title's {})",
+                        o.def.key,
+                        o.number(v),
+                        o.number(was)
+                    ));
+                }
+            }
             None => {
                 if first
                     || o.title.is_none()
@@ -982,6 +1018,9 @@ pub unsafe fn applying(block: *mut u8) {
     }
     // SAFETY: the caller's block, writable.
     unsafe { ui_layout(block, first) };
+    if !first && !ours.is_empty() {
+        println!("settings       put in once the card was known: {}", ours.join(", "));
+    }
     if first {
         println!(
             "settings       the title's first settings apply: {}",
