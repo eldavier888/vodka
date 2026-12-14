@@ -41,6 +41,57 @@ fn main() {
     }
     replacements();
     build_id();
+    runtimes();
+}
+
+/// Fork: a plain `cargo build` (a launcher's source build) leaves out the
+/// runtimes a release zip carries, and the program then stops at its first
+/// D3D12 call (0x887E0003). When `D3D12\D3D12Core.dll` is not beside the
+/// executable this build makes, `scripts\get-runtimes.ps1` (pinned SHA-256
+/// downloads from the publishers) is run for the Direct3D runtime, DLSS and
+/// Streamline. A failed download is a warning, never a failed build. The
+/// mesh shader patch a GTX 10 card needs (`third-party\meshemu`) is a prebuilt
+/// binary and is not put in place here: that is the user's own step.
+/// `VODKA_SKIP_RUNTIMES` (any value) turns this off.
+fn runtimes() {
+    println!("cargo:rerun-if-env-changed=VODKA_SKIP_RUNTIMES");
+    if !cfg!(windows)
+        || std::env::var_os("VODKA_SKIP_RUNTIMES").is_some()
+        || std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
+    {
+        return;
+    }
+    // OUT_DIR is <target>/<profile>/build/<crate>-<hash>/out: the executable's folder is three up.
+    let Some(dest) = std::env::var_os("OUT_DIR")
+        .map(PathBuf::from)
+        .and_then(|out| out.ancestors().nth(3).map(Path::to_path_buf))
+    else {
+        return;
+    };
+    let core = dest.join("D3D12").join("D3D12Core.dll");
+    println!("cargo:rerun-if-changed={}", core.display());
+    if core.is_file() {
+        return;
+    }
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("scripts").join("get-runtimes.ps1");
+    let quoted = |p: &Path| p.display().to_string().replace('\'', "''");
+    let command =
+        format!("& '{}' -Destination '{}' -Components D3D12,DLSS,Streamline", quoted(&script), quoted(&dest));
+    let run = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &command])
+        .stdin(std::process::Stdio::null())
+        .output();
+    match run {
+        Ok(run) if run.status.success() => {
+            println!("cargo:warning=runtimes (Direct3D, DLSS, Streamline) downloaded to {}", dest.display());
+        }
+        Ok(run) => {
+            let said = String::from_utf8_lossy(&run.stderr);
+            let last = said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message");
+            println!("cargo:warning=runtimes not downloaded ({last}); run scripts\\get-runtimes.ps1 yourself");
+        }
+        Err(e) => println!("cargo:warning=runtimes not downloaded (powershell did not start: {e})"),
+    }
 }
 
 /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
