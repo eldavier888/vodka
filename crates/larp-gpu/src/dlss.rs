@@ -449,14 +449,9 @@ fn own_scale_waits(upscaler: u32, scale: u64, taken: u64) -> bool {
 /// Asks for a render size of `numerator / denominator` of the output size
 /// on the title's own upscaler, or (`None`) for the title's own two thirds.
 /// From any thread, taken at the title's next frame reset.
-///
-/// No more than the two thirds: the title sizes that upscaler's resources for
-/// them, and at 1/1 it read through a null pointer at title+0xbfb84c right
-/// after the start, every start, as the setting is kept (larpcity/larp #6755,
-/// 1f6ca798, which leaves the title's sizes at every scale).
 pub fn ask_own_scale(ratio: Option<(u32, u32)>) {
     let packed = match ratio {
-        Some((n, d)) if n > 0 && d > 0 && u64::from(n) * 3 <= u64::from(d) * 2 => u64::from(n) << 32 | u64::from(d),
+        Some((n, d)) if n > 0 && d > 0 && n <= d => u64::from(n) << 32 | u64::from(d),
         _ => 0,
     };
     OWN_SCALE.store(packed, Relaxed);
@@ -472,9 +467,31 @@ pub fn own_scale_asked() -> bool {
 /// `height` on the title's own upscaler, if the settings set its render
 /// scale: each render side the output's times the scale as the title works
 /// it out (`numerator * side / denominator`, rounding down), resolved to
-/// the whole output as FidelityFX's is.
+/// the whole output as FidelityFX's is. None, so the title's two thirds, for
+/// a scale it has no room for ([`own_scale_fits`]).
 pub fn own_sizes(width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
-    own_sizes_at(OWN_SCALE.load(Relaxed), width, height)
+    let packed = OWN_SCALE.load(Relaxed);
+    if !own_scale_fits(packed, width, height) {
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| {
+            tracing::warn!(
+                "upscaler: with the upscaler off, a render scale past two thirds is used up to an output of 1920x1080; \
+                 at {width}x{height} the title keeps its two thirds (it stopped at the start there)"
+            );
+        });
+        return None;
+    }
+    own_sizes_at(packed, width, height)
+}
+
+/// Whether the title has room to render at the scale `packed` on its own
+/// upscaler, whose resources it sizes for two thirds of the output. Past
+/// them, 1/1 ran at an output of 1920x1080 (PascalVODKA 0.8.1, a GTX 1080 Ti)
+/// and read a null pointer right after every start at 2560x1440
+/// (larpcity/larp #6755). Nothing between was tried.
+fn own_scale_fits(packed: u64, width: i32, height: i32) -> bool {
+    let (n, d) = (packed >> 32, packed & u64::from(u32::MAX));
+    n * 3 <= d * 2 || (width <= 1920 && height <= 1080)
 }
 
 fn own_sizes_at(packed: u64, width: i32, height: i32) -> Option<((i32, i32), (i32, i32))> {
@@ -491,19 +508,15 @@ mod own_scale_tests {
     use super::{DLSS, OWN, own_scale_waits, own_sizes_at};
 
     #[test]
-    fn the_titles_own_upscaler_is_never_asked_past_its_two_thirds() {
-        let sizes = |ratio| {
-            super::ask_own_scale(ratio);
-            let sizes = super::own_sizes(2560, 1440);
-            super::ask_own_scale(None);
-            sizes
-        };
-        for past in [(1, 1), (3, 4), (77, 100)] {
-            assert_eq!(sizes(Some(past)), None, "{past:?}");
+    fn past_two_thirds_is_used_only_up_to_the_output_it_ran_at() {
+        let fits = super::own_scale_fits;
+        for past in [packed(1, 1), packed(3, 4)] {
+            assert!(fits(past, 1920, 1080) && fits(past, 1280, 720));
+            assert!(!fits(past, 2560, 1440) && !fits(past, 3440, 1440) && !fits(past, 2560, 1080));
         }
-        assert_eq!(sizes(Some((1, 2))), Some(((1280, 720), (2560, 1440))));
-        assert_eq!(sizes(Some((2, 3))), Some(((1706, 960), (2560, 1440))));
-        assert_eq!(sizes(None), None);
+        for within in [packed(2, 3), packed(1, 2), 0] {
+            assert!(fits(within, 1920, 1080) && fits(within, 3840, 2160));
+        }
     }
 
     #[test]

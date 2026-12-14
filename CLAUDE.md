@@ -68,7 +68,10 @@ the title is not named in this repository (AGENTS.md).
   counts (#6453; ours are sharded). pager small-page budget
   (#6584), shader ISA rounding (#2095). Ported: D3D12 refused-call guards (#6533), alias
   views after a hidden write (#6697), file reads into the fed heap (#6653), console lines
-  that cannot be written (#2755), own upscaler past two thirds (#6755).
+  that cannot be written (#2755), own upscaler past two thirds
+  (#6755, here only above 1920x1080: PascalVODKA measured 1/1 working at 1080p).
+- PascalVODKA (CheatoOfficial/pascalvodka) merged through 0.8.2 (e4ad4355), which had
+  no code to take; check it as well as upstream before each push.
 - Merged through upstream v0.7.3 (8ae22b0); check upstream for newer commits, and its
   issue tracker for regressions, before merging a release made the same day (v0.7.2 drew
   black squares on RTX 40 cards).
