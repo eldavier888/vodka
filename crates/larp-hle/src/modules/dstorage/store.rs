@@ -662,10 +662,17 @@ impl Store {
         }
         // A rejected reservation must never consume another producer's room.
         let n = bytes.len() as u64;
-        let reserved = self.pending.fetch_update(Relaxed, Relaxed, |used| {
-            used.checked_add(n).filter(|&total| total <= QUEUE_BYTES)
-        });
-        if reserved.is_err() {
+        let mut used = self.pending.load(Relaxed);
+        let reserved = loop {
+            let Some(total) = used.checked_add(n).filter(|&total| total <= QUEUE_BYTES) else {
+                break false;
+            };
+            match self.pending.compare_exchange_weak(used, total, Relaxed, Relaxed) {
+                Ok(_) => break true,
+                Err(now) => used = now,
+            }
+        };
+        if !reserved {
             self.dropped.fetch_add(1, Relaxed);
             return None;
         }

@@ -3331,13 +3331,6 @@ macro_rules! once {
     }};
 }
 
-/// The scratch (or vertex-range) size `rects * factor * stride`, refusing
-/// overflow instead of wrapping: a wrapped size would hand the GPU a tiny
-/// buffer for a huge draw.
-fn rects_scratch_len(rects: u64, factor: u64, stride: u64) -> Option<u64> {
-    rects.checked_mul(factor)?.checked_mul(stride)
-}
-
 /// The stand-in's counts (larp port): the resolve's direct and indirect
 /// dispatches, the stand-ins recorded after them and those that found no
 /// image; logged every 5 s.

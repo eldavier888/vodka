@@ -237,10 +237,15 @@ impl PreloadChecks {
     // Invalidate any in-flight observation, even on a stride boundary. Keep
     // the paused bit: the next admission must still satisfy the resume margin.
     fn resample_drawn(&self) {
-        let _ = self.drawn.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |state| {
+        let mut state = self.drawn.load(Ordering::Relaxed);
+        loop {
             let next = state.wrapping_add(Self::SAMPLE_STRIDE) & !(Self::SAMPLE_STRIDE - 1);
-            Some((state & Self::PAUSED) | (next & !Self::PAUSED))
-        });
+            let next = (state & Self::PAUSED) | (next & !Self::PAUSED);
+            match self.drawn.compare_exchange_weak(state, next, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => break,
+                Err(now) => state = now,
+            }
+        }
     }
 
     fn allows(&self, tier: u8, floor: u64, sample: impl Fn() -> Option<(u64, u64)>) -> bool {

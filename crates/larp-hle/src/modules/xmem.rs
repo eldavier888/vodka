@@ -361,6 +361,7 @@ fn layout(size: usize, attributes: u64) -> Option<Layout> {
 /// foreign free), and its size and alignment are not trusted for the
 /// deallocation (larp #4929; upstream now keeps a locked registry of live
 /// blocks instead, which this fork does not take for its cost per call).
+#[cfg(test)]
 fn header_layout(size: usize, align: usize) -> Option<Layout> {
     if !align.is_power_of_two() || !(16..=(1usize << 31)).contains(&align) || size < align {
         return None;

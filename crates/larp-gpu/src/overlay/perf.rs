@@ -611,13 +611,7 @@ mod sampler {
         bytes as f64 / f64::from(1u32 << 30)
     }
 
-    /// `FILETIME`, and `MEMORYSTATUSEX` (kernel32).
-    #[repr(C)]
-    #[derive(Default)]
-    struct FileTime {
-        low: u32,
-        high: u32,
-    }
+    /// `MEMORYSTATUSEX` (kernel32).
     #[repr(C)]
     #[derive(Default)]
     struct MemoryStatus {
@@ -633,7 +627,6 @@ mod sampler {
     }
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn GetSystemTimes(idle: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
         fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
     }
 
@@ -642,24 +635,6 @@ mod sampler {
     fn compact() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ON.get_or_init(|| std::env::var("LARP_PERF_OVERLAY_COMPACT").is_ok_and(|v| !matches!(v.trim(), "" | "0")))
-    }
-
-    /// How busy the PC's processors were, all of them, since the last call
-    /// (`GetSystemTimes`: kernel time holds idle time). `None` the first time.
-    fn cpu_busy() -> Option<f32> {
-        static LAST: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
-        let (mut idle, mut kernel, mut user) = (FileTime::default(), FileTime::default(), FileTime::default());
-        // SAFETY: three out-parameters of this frame.
-        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
-            return None;
-        }
-        let v = |t: &FileTime| (u64::from(t.high) << 32) | u64::from(t.low);
-        let (idle, total) = (v(&idle), v(&kernel) + v(&user));
-        let (last_idle, last_total) =
-            std::mem::replace(&mut *LAST.lock().unwrap_or_else(|e| e.into_inner()), (idle, total));
-        let span = total.checked_sub(last_total).filter(|&d| d > 0 && last_total > 0)?;
-        let rest = idle.saturating_sub(last_idle).min(span);
-        Some(100.0 * (1.0 - rest as f32 / span as f32))
     }
 
     /// The PC's physical memory in use and all of it (`GlobalMemoryStatusEx`).
@@ -870,7 +845,15 @@ mod sampler {
             // (`crate::cardmem`) and the budget, then that memory by the
             // layer's pools ([`memory`]); and the PC's memory shared with
             // the card once it is used.
-            rows.push(line("RAM", format!("{:.1} GB", gb(crate::host::private_resident())), Tone::Value));
+            let own = gb(crate::host::private_resident());
+            match pc_memory() {
+                Some((used, total)) => {
+                    // Near full, Windows pages the game out: a cause of hitches.
+                    let tone = if used.saturating_mul(10) >= total.saturating_mul(9) { Tone::Fixed } else { Tone::Value };
+                    rows.push(line("RAM", format!("{own:.1} GB  PC {:.1}/{:.1} GB", gb(used), gb(total)), tone));
+                }
+                None => rows.push(line("RAM", format!("{own:.1} GB"), Tone::Value)),
+            }
             if let Some(g) = crate::host::host().and_then(|h| h.video_memory_groups()) {
                 let target = crate::cardmem::figures().map(|f| f.target());
                 rows.extend(vram_rows(g[0][1], target, g[0][0]));

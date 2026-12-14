@@ -271,23 +271,6 @@ impl<'a> Lower<'a> {
         emit_ray_valid(&mut self.s, self.cur, tmin, clamp_tmin, tmax, origin, direction)
     }
 
-    /// `v`'s bits as an i32 that orders as the float does (in `self.cur`): -0 becomes +0, a
-    /// negative value's magnitude bits are flipped so it sorts below every positive one.
-    fn order_key(&mut self, v: V) -> V {
-        let c = self.cur;
-        let i32t = self.s.t.i32;
-        let bits = self.s.m.cast(c, Cast::Bitcast, v, i32t);
-        let neg_zero = self.s.m.i32((-0.0_f32).to_bits());
-        let zero = self.s.m.i32(0);
-        let is_neg_zero = self.s.m.cmp(c, pred::EQ, bits, neg_zero);
-        let bits = self.s.m.select(c, is_neg_zero, zero, bits);
-        let k31 = self.s.m.i32(31);
-        let sign = self.s.m.bin(c, Bin::AShr, bits, k31);
-        let low = self.s.m.i32(0x7fff_ffff);
-        let flip = self.s.m.bin(c, Bin::And, sign, low);
-        self.s.m.bin(c, Bin::Xor, bits, flip)
-    }
-
     /// The root parameter slot and table dword of the structure view the scalar load at
     /// `offset` reads (as `Self::view_address` takes it).
     fn rtas_view(&mut self, offset: usize) -> Result<(u8, u32), Why> {
@@ -646,6 +629,32 @@ fn emit_trace_ray_inline(
     s.op(block, "rayQuery_TraceRayInline", Attr::NoUnwind, s.t.void, 179, &args);
 }
 
+/// `lo <= hi` compared on the floats' bits as ordered integers (-0 taken as +0), so the
+/// guard agrees with the range the host traces even where the GPU's float compare flushes
+/// subnormals to zero (SousaTrashBin/larp 188da6b, larp #4550; upstream VODKA v0.7.1).
+/// NaN is not handled here: the caller checks both values are ordered.
+fn keys_in_order(s: &mut crate::emit::shader::Shader, c: usize, lo: V, hi: V) -> V {
+    let lo = order_key(s, c, lo);
+    let hi = order_key(s, c, hi);
+    s.m.cmp(c, pred::SLE, lo, hi)
+}
+
+/// `v`'s bits as an i32 that orders as the float does: -0 becomes +0, a negative value's
+/// magnitude bits are flipped so it sorts below every positive one.
+fn order_key(s: &mut crate::emit::shader::Shader, c: usize, v: V) -> V {
+    let i32t = s.t.i32;
+    let bits = s.m.cast(c, Cast::Bitcast, v, i32t);
+    let neg_zero = s.m.i32((-0.0_f32).to_bits());
+    let zero = s.m.i32(0);
+    let is_neg_zero = s.m.cmp(c, pred::EQ, bits, neg_zero);
+    let bits = s.m.select(c, is_neg_zero, zero, bits);
+    let k31 = s.m.i32(31);
+    let sign = s.m.bin(c, Bin::AShr, bits, k31);
+    let low = s.m.i32(0x7fff_ffff);
+    let flip = s.m.bin(c, Bin::And, sign, low);
+    s.m.bin(c, Bin::Xor, bits, flip)
+}
+
 /// Emits DXIL ray-validity checks (`origin`, `direction` ordered, and when `clamp_tmin`
 /// is set `tmin` ordered and `select(tmin > 0.0, tmin, 0.0) <= tmax`; otherwise
 /// `tmin <= tmax` directly) in block `c`, returning `(valid, non_negative_tmin)`.
@@ -666,10 +675,14 @@ fn emit_ray_valid(
         // drivers implement DXIL `FMax(0.0, -0.0)` using `maxss` and return `-0.0`).
         let tmin_pos = s.m.cmp(c, pred::OGT, tmin, zero_f);
         let clamped_tmin = s.m.select(c, tmin_pos, tmin, zero_f);
-        let in_order = s.m.cmp(c, pred::OLE, clamped_tmin, tmax);
-        (s.m.bin(c, Bin::And, tmin_ord, in_order), clamped_tmin)
+        let tmax_ord = s.m.cmp(c, pred::ORD, tmax, tmax);
+        let in_order = keys_in_order(s, c, clamped_tmin, tmax);
+        let valid = s.m.bin(c, Bin::And, tmin_ord, tmax_ord);
+        (s.m.bin(c, Bin::And, valid, in_order), clamped_tmin)
     } else {
-        (s.m.cmp(c, pred::OLE, tmin, tmax), tmin)
+        let ordered = s.m.cmp(c, pred::ORD, tmin, tmax);
+        let in_order = keys_in_order(s, c, tmin, tmax);
+        (s.m.bin(c, Bin::And, ordered, in_order), tmin)
     };
     for &v in origin.iter().chain(&direction) {
         let ordered = s.m.cmp(c, pred::ORD, v, v);

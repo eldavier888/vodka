@@ -2398,13 +2398,11 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
     {
         let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS5::default();
         // SAFETY: a plain query into a struct of its size.
-        let asked = unsafe {
-            device.CheckFeatureSupport(
-                D3D12_FEATURE_D3D12_OPTIONS5,
-                (&raw mut options).cast(),
-                size_of_val(&options) as u32,
-            )
-        };
+        let asked = device.CheckFeatureSupport(
+            D3D12_FEATURE_D3D12_OPTIONS5,
+            (&raw mut options).cast(),
+            size_of_val(&options) as u32,
+        );
         let tier = if asked.is_ok() { options.RaytracingTier.0 } else { 0 };
         larp_shader::emit::sites::set_host_no_rt(tier < D3D12_RAYTRACING_TIER_1_1.0);
         tracing::info!(

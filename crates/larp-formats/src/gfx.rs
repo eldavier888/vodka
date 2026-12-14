@@ -549,22 +549,6 @@ pub struct SpriteCopy<'m, 'a> {
     pub class: Vec<u8>,
 }
 
-/// A table of a count, then a character id and a NUL-ended name each, as
-/// `SymbolClass`, `ExportAssets` and (after their URL) the imports hold
-/// them; the names without their NUL. `None` when the table is cut short.
-fn name_table(body: &[u8]) -> Option<Vec<(u16, &[u8])>> {
-    let mut found = Vec::new();
-    let mut rest = body.get(2..)?;
-    for _ in 0..u16_at(body, 0)? {
-        let id = u16_at(rest, 0)?;
-        let named = rest.get(2..)?;
-        let end = named.iter().position(|&byte| byte == 0)?;
-        found.push((id, named.get(..end)?));
-        rest = named.get(end + 1..)?;
-    }
-    Some(found)
-}
-
 /// A whole tag: its header, long when the body needs it, then `body`.
 fn tag_bytes(code: u16, body: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(body.len() + 6);

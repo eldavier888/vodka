@@ -268,8 +268,6 @@ pub(crate) struct Context {
     levels: Vec<ID3D12Resource>,
     level_size: Vec<[u32; 2]>,
     history: Mutex<History>,
-    /// The card memory it took, in bytes.
-    pub(crate) memory: u64,
 }
 
 // SAFETY: D3D12 objects are free-threaded; the history is behind its lock.
@@ -370,6 +368,7 @@ impl Context {
         }
         let picture = make_resource(&texture_desc(size, format, D3D12_RESOURCE_FLAG_NONE), HISTORY_REST, "the picture before")?;
         let memory = 8 * u64::from(render[0]) * u64::from(render[1]) * 2 + elements * 4 + 4 * u64::from(size[0]) * u64::from(size[1]);
+        tracing::info!(mb = memory >> 20, "MVFG frame generation: buffers made");
         Ok(Context {
             size,
             format,
@@ -386,7 +385,6 @@ impl Context {
                 vectors_scale: [0.0, 0.0],
                 valid: false,
             }),
-            memory,
         })
     }
 
@@ -581,11 +579,6 @@ impl Context {
         history.valid = true;
         Ok(())
     }
-}
-
-/// Whether [`interface`] can run: its shader compiled (the first call compiles it).
-pub(crate) fn interface_ready() -> bool {
-    crate::host::host().is_some_and(|host| shared(&host.device).is_ok())
 }
 
 /// Records on `list` the title's interface put back over `outputs`, frames generated from its pictures without it:
