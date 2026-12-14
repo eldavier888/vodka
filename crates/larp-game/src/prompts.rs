@@ -768,6 +768,8 @@ fn cap_probe(number: u32) -> Option<Vec<u8>> {
     Some(name)
 }
 
+// Read by the title-side hook (Windows) and the tests.
+#[cfg(any(windows, test))]
 fn cap_number(probe: &[u8]) -> Option<u8> {
     let [source] = *probe.strip_prefix(CAP_PROBE)? else { return None };
     (b'A'..=b'P').contains(&source).then(|| source - b'A')

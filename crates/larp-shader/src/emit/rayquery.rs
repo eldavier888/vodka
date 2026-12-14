@@ -767,6 +767,14 @@ mod tests {
             lds_meetings: [0; 2],
             constant_reads: Vec::new(),
             slot_views: Vec::new(),
+            promoted_cbvs: Vec::new(),
+            promoted_srvs: Vec::new(),
+            promoted_table_srvs: Vec::new(),
+            promoted_bundle: 0,
+            promoted_samplers: Vec::new(),
+            promoted_table_uavs: Vec::new(),
+            raw_uav_shift_base: 0,
+            packed_shifts: false,
         };
         (host, ops)
     }
@@ -796,6 +804,7 @@ mod tests {
     fn trace_ray_inline_receives_clamped_tmin_only_when_clamped() {
         for clamp_tmin in [true, false] {
             RECORDED_TRACE_TMIN.with(|slot| *slot.borrow_mut() = None);
+            #[cfg_attr(not(windows), expect(unused_mut, reason = "validated only on Windows"))]
             let ((tmin, clamped_tmin, mut container), ops) = recording(|| {
                 let mut s = Shader::new(false);
                 s.threads = Some([1, 1, 1]);
