@@ -402,6 +402,7 @@ fn replacements() {
         }
         if has_miss_form(path) {
             let to = out.join(format!("{name}.miss.dxil"));
+            built.push(to.clone());
             if !fresh(&to) {
                 jobs.push((path.as_path(), to, profile, "-O3", true));
             }

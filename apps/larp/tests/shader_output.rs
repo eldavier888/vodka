@@ -63,6 +63,19 @@ fn cargo_binary_finds_compiled_replacements_without_an_override() {
         let expected = fs::read(compiled.join(file)).unwrap();
         assert!(!actual.is_empty() && actual == expected, "{file:?}");
     }
+    // The miss forms, for cards without ray tracing, go beside the program
+    // too: it reads its own folder first and looks no further.
+    let misses = |dir: &Path| {
+        let mut names: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .filter(|name| name.to_str().is_some_and(|name| name.ends_with(".miss.dxil")))
+            .collect();
+        names.sort();
+        names
+    };
+    assert!(!misses(&compiled).is_empty());
+    assert_eq!(misses(&staged), misses(&compiled));
 }
 
 #[test]

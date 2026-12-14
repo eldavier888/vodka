@@ -41,6 +41,12 @@ the title is not named in this repository (AGENTS.md).
   nothing reads, RT options on GTX, and upscalers / generators / frame counts found
   unavailable at start.
 - F9 overlay RAM row also shows PC memory used/total.
+- crates/larp-gpu/src/list/thin.rs is upstream v0.7.2's, not v0.7.3's: the rewritten
+  scheduler goes with the stutter of upstream #2301 (`thin_wait_ms` 35 to 50 in the hitch
+  lines; its switches do not help). Take upstream's again when #2301 is fixed. Not proven
+  in game here: compare "change from one to the next ... 95th percentile" in the log.
+- apps/larp/build.rs stages the miss forms (`*.miss.dxil`, cards without ray tracing)
+  beside the exe; the log must say `with_miss_form=5`.
 
 ## Where things are
 - Settings: `%LOCALAPPDATA%\larp\data\7952987A\settings.ini` ([picture], [untested]).
