@@ -44,6 +44,14 @@ fn main() {
     runtimes();
 }
 
+/// The folder Cargo puts the executable in, from a build script's `OUT_DIR`:
+/// the parent of the `build` folder above it. Cargo has written
+/// `<profile>/build/<crate>-<hash>/out` and, since 1.100,
+/// `<profile>/build/<crate>/<hash>/out`, so the depth is not counted.
+fn profile_folder(out_dir: &Path) -> Option<&Path> {
+    out_dir.ancestors().skip(1).find(|p| p.file_name().is_some_and(|n| n == "build")).and_then(Path::parent)
+}
+
 /// Fork: a plain `cargo build` (a launcher's source build) leaves out what a
 /// release zip carries beside the executable, and the program then stops at
 /// its first D3D12 call (0x887E0003) or, on a card without mesh shaders,
@@ -68,10 +76,7 @@ fn runtimes() {
     {
         return;
     }
-    // OUT_DIR is <target>/<profile>/build/<crate>-<hash>/out: the executable's folder is three up.
-    let Some(dest) = std::env::var_os("OUT_DIR")
-        .map(PathBuf::from)
-        .and_then(|out| out.ancestors().nth(3).map(Path::to_path_buf))
+    let Some(dest) = std::env::var_os("OUT_DIR").map(PathBuf::from).and_then(|out| profile_folder(&out).map(Path::to_path_buf))
     else {
         return;
     };
@@ -262,9 +267,7 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str, miss: b
 /// shader folder that way. Stage the same files beside other Cargo builds.
 fn stage_replacements(out: &Path, built: &[PathBuf]) {
     let cargo_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
-    // <profile>/build/larp-<hash>/out
-    let Some(bin) = cargo_out.ancestors().nth(2)
-        .filter(|p| p.ends_with("build")).and_then(Path::parent) else {
+    let Some(bin) = profile_folder(&cargo_out) else {
         println!("cargo:warning=Cannot locate the profile folder from {}", cargo_out.display());
         return;
     };
