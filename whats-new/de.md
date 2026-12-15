@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.7
+
+- Fallender Regen ist wieder zu sehen, wo er fehlte.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 und 10: flackerndes Licht und schwarze Gesichter behoben.

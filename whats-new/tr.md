@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.7
+
+- Yağan yağmur, eksik olduğu yerlerde yeniden görünüyor.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 ve 10: yanıp sönen ışık ve siyah yüzler için düzeltme.

@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.7
+
+- Falling rain shows again where it was missing.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 and 10: a fix for flashing light and black faces.

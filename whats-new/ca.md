@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.7
+
+- La pluja que cau torna a veure's on faltava.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 i 10: es corregeixen la llum que parpelleja i les cares negres.

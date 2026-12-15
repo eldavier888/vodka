@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.7
+
+- Padający deszcz znów widać tam, gdzie go brakowało.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 i 10: poprawka migającego światła i czarnych twarzy.

@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.7
+
+- La lluvia que cae vuelve a verse donde faltaba.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 y 10: se corrigen la luz parpadeante y las caras negras.

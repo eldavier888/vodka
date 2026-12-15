@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.7
+
+- A chuva a cair volta a aparecer onde faltava.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 e 10: correção da luz piscando e dos rostos pretos.

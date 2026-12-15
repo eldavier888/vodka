@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.7
+
+- Vallende regen is weer te zien waar die ontbrak.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 en 10: een oplossing voor knipperend licht en zwarte gezichten.

@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.7
+
+- La pluie qui tombe s'affiche de nouveau là où elle manquait.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 et 10 : correction de la lumière qui clignote et des visages noirs.

@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.7
+
+- A choiva que cae volve verse onde faltaba.
+
 ## 0.7.3.6
 
 - GeForce GTX 9 e 10: corríxense a luz que escintila e as caras negras.

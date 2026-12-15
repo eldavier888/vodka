@@ -74,6 +74,10 @@ the title is not named in this repository (AGENTS.md).
   time #2258, #2239, #2229, #2037, #2057, #1616, #2469 (the second part of the v0.7.3
   stutter), #2478, #2473 (with `miss_layer` reading `Root::Inline`), #2453, #2454. Drop ours when
   upstream merges them.
+- Taken alone from upstream v0.7.4: 17b0a51 (falling rain with promoted bindings, #2484) without
+  its rain.rs (upstream's opt-in Rain Fix, not here) and without the `steady_out` lines of
+  v0.7.4's PromotedStageCache. Its card copy barriers keep SYNC_ALL on the source; upstream
+  narrowed them in 7e11294 (GPU time only, not taken).
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
