@@ -1,5 +1,10 @@
 # Wat is er nieuw
 
+## 0.7.5.1
+
+- Gebaseerd op VODKA 0.7.5: de oplossingen en versnellingen daarvan, zonder de delen die daar spiegels, schaduwen en lange sessies kapotmaakten. Nog experimenteel.
+- Lange sessies: het spel gaat na 15 tot 30 minuten niet meer haperen als het videogeheugen vol is.
+
 ## 0.7.3.9
 
 - Geluid en geheugenbeheer kosten minder processortijd. Het geluid zelf blijft hetzelfde.

@@ -1,5 +1,10 @@
 # What's new
 
+## 0.7.5.1
+
+- Based on VODKA 0.7.5: its fixes and speed-ups, without the parts that broke mirrors, shadows and long sessions there. Still experimental.
+- Long sessions: the game no longer gets choppier after 15 to 30 minutes when video memory is full.
+
 ## 0.7.3.9
 
 - Sound and memory work take less processor time. The sound itself is unchanged.

@@ -1,5 +1,10 @@
 # Co nowego
 
+## 0.7.5.1
+
+- Oparte na VODKA 0.7.5: jego poprawki i przyspieszenia, bez części, które psuły tam lustra, cienie i długie sesje. Nadal eksperymentalne.
+- Długie sesje: gra nie zacina się już po 15–30 minutach, gdy pamięć karty jest pełna.
+
 ## 0.7.3.9
 
 - Dźwięk i obsługa pamięci zajmują mniej czasu procesora. Sam dźwięk się nie zmienia.

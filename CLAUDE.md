@@ -123,6 +123,21 @@ the title is not named in this repository (AGENTS.md).
   (#6755, here only above 1920x1080: PascalVODKA measured 1/1 working at 1080p).
 - PascalVODKA (CheatoOfficial/pascalvodka) merged through 0.8.2 (e4ad4355), which had
   no code to take; check it as well as upstream before each push.
-- Merged through upstream v0.7.3 (8ae22b0); check upstream for newer commits, and its
-  issue tracker for regressions, before merging a release made the same day (v0.7.2 drew
-  black squares on RTX 40 cards).
+- Merged through upstream v0.7.5 (926b76c) on branch `upstream-0.7.5`, kept off `main`
+  until played; check upstream for newer commits, and its issue tracker for regressions,
+  before merging a release made the same day (v0.7.2 drew black squares on RTX 40 cards).
+  Where this merge differs from upstream v0.7.5, on purpose:
+  - list/thin.rs stays v0.7.2's (adapted to `Recorded` / `recording()` / `Mutex<Front>`);
+    upstream's `ChunkCounts` and `execute_indirect_back` (its thin.rs only) are left out:
+    ours replays through the list's own functions, which count draws themselves.
+  - Lighting / phase 11 split recording opt-in (`LARP_LIGHTING_SPLIT=1`, `LARP_P11_SPLIT=1`;
+    upstream PR #2751): its parts race on the title's lighting globals (PR #2784), stripes
+    and blocks in #2676/#2704/#2747, likely the mirrors and shadows of #2862/#2690.
+  - Critical-path priority boost off unless `LARP_SUBRENDER_BOOST_PRIORITY` is set.
+  - `LARP_PROMOTED_STAGE_CACHE` opt-in (suspect for #2862).
+  - pager.rs refusals wait up to 1 ms on the free signal again (v0.7.3), not yield-only:
+    late-session busy loop at 90-100% CPU (#2898, #3019).
+  - texevents.rs stays v0.7.3's (v0.7.4's workers block on the frame's drain under
+    upload pressure); mips workers are only named, not moved to background cores.
+  - Card copy barriers: SYNC_DRAW on the destination (7e11294), SYNC_ALL on the source.
+  - rt.rs: upstream's single-pass heap_structures replaces our early heap_title_filter.

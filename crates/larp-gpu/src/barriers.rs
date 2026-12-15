@@ -1437,7 +1437,12 @@ fn card_copy_barriers_before(
     dst: *mut core::ffi::c_void,
     dst_was_readable: bool,
 ) -> ([Buffer; 2], usize) {
-    let shader_sync = if compute { SYNC_COMPUTE_SHADING } else { SYNC_ALL_SHADING };
+    // Graphics root/table descriptors use DATA_STATIC_WHILE_SET_AT_EXECUTE, which
+    // requires SYNC_DRAW on direct lists in addition to shader/compute stages
+    // (upstream 7e11294). The source keeps SYNC_ALL / COMMON: its writer may be
+    // any stage (a vertex or pixel shader UAV before a compute list, a ray
+    // tracing build, a resolve), which upstream's narrower scope misses.
+    let dst_read_sync = if compute { SYNC_COMPUTE_SHADING } else { SYNC_DRAW | SYNC_ALL_SHADING };
     let mut barriers = [Buffer {
         sync: [0, 0],
         access: [0, 0],
@@ -1448,7 +1453,7 @@ fn card_copy_barriers_before(
     let mut count = 0;
     if dst_was_readable {
         barriers[count] = Buffer {
-            sync: [shader_sync, SYNC_COPY],
+            sync: [dst_read_sync, SYNC_COPY],
             access: [ACCESS_CONSTANT_BUFFER | ACCESS_SHADER_RESOURCE, ACCESS_COPY_DEST],
             resource: dst,
             offset: 0,
@@ -1474,9 +1479,9 @@ fn card_copy_barriers_after(
     src: Option<*mut core::ffi::c_void>,
     dst: *mut core::ffi::c_void,
 ) -> ([Buffer; 2], usize) {
-    let shader_sync = if compute { SYNC_COMPUTE_SHADING } else { SYNC_ALL_SHADING };
+    let dst_read_sync = if compute { SYNC_COMPUTE_SHADING } else { SYNC_DRAW | SYNC_ALL_SHADING };
     let mut barriers = [Buffer {
-        sync: [SYNC_COPY, shader_sync],
+        sync: [SYNC_COPY, dst_read_sync],
         access: [ACCESS_COPY_DEST, ACCESS_CONSTANT_BUFFER | ACCESS_SHADER_RESOURCE],
         resource: dst,
         offset: 0,
@@ -3388,7 +3393,10 @@ mod copy_source_layout_tests {
         let dst = 0x2000usize as *mut core::ffi::c_void;
         let readable = ACCESS_CONSTANT_BUFFER | ACCESS_SHADER_RESOURCE;
 
-        for (compute, expected_shader_sync) in [(false, SYNC_ALL_SHADING), (true, SYNC_COMPUTE_SHADING)] {
+        for (compute, expected_dst_read_sync) in [
+            (false, SYNC_DRAW | SYNC_ALL_SHADING),
+            (true, SYNC_COMPUTE_SHADING),
+        ] {
             // Fresh slab + GPU shadow source: only source needs ALL/COMMON -> COPY/COPY_SOURCE.
             let (before, n) = card_copy_barriers_before(compute, Some(src), dst, false);
             assert_eq!(n, 1);
@@ -3400,7 +3408,7 @@ mod copy_source_layout_tests {
             let (before, n) = card_copy_barriers_before(compute, Some(src), dst, true);
             assert_eq!(n, 2);
             assert_eq!(before[0].resource, dst);
-            assert_eq!(before[0].sync, [expected_shader_sync, SYNC_COPY]);
+            assert_eq!(before[0].sync, [expected_dst_read_sync, SYNC_COPY]);
             assert_eq!(before[0].access, [readable, ACCESS_COPY_DEST]);
             assert_eq!(before[1].resource, src);
             assert_eq!(before[1].sync, [SYNC_ALL, SYNC_COPY]);
@@ -3416,7 +3424,7 @@ mod copy_source_layout_tests {
             let (after, n) = card_copy_barriers_after(compute, Some(src), dst);
             assert_eq!(n, 2);
             assert_eq!(after[0].resource, dst);
-            assert_eq!(after[0].sync, [SYNC_COPY, expected_shader_sync]);
+            assert_eq!(after[0].sync, [SYNC_COPY, expected_dst_read_sync]);
             assert_eq!(after[0].access, [ACCESS_COPY_DEST, readable]);
             assert_eq!(after[1].resource, src);
             assert_eq!(after[1].sync, [SYNC_COPY, SYNC_ALL]);

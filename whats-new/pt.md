@@ -1,5 +1,10 @@
 # Novidades
 
+## 0.7.5.1
+
+- Baseado no VODKA 0.7.5: as suas correções e acelerações, sem as partes que lá estragavam espelhos, sombras e sessões longas. Ainda experimental.
+- Sessões longas: o jogo já não fica aos solavancos após 15 a 30 minutos quando a memória de vídeo está cheia.
+
 ## 0.7.3.9
 
 - O som e a gestão da memória usam menos o processador. O som em si não muda.

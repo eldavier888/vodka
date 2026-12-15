@@ -1,5 +1,10 @@
 # Yenilikler
 
+## 0.7.5.1
+
+- VODKA 0.7.5 tabanlı: düzeltmeleri ve hızlandırmaları, orada aynaları, gölgeleri ve uzun oturumları bozan kısımlar olmadan. Hâlâ deneysel.
+- Uzun oturumlar: ekran belleği dolduğunda oyun 15-30 dakika sonra artık takılmıyor.
+
 ## 0.7.3.9
 
 - Ses ve bellek işleri işlemciyi daha az yoruyor. Sesin kendisi değişmiyor.
