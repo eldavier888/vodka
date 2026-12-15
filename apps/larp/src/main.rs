@@ -303,6 +303,10 @@ fn bundled_defaults() {
             // views, and it then gave up on about 70% of frames on a GTX 1080:
             // the light flashed and faces turned black.
             ("LARP_PROMOTE_BINDINGS", "0"),
+            // Device-removed data, so a crash's report names the command and
+            // the address (two crashes on a GTX 1080 said only "removed"); hw:
+            // recorded only, the work is sent as without it.
+            ("LARP_D3D12_DRED", "hw"),
         ] {
             if unset(name) {
                 defaults.push((name, value.into()));

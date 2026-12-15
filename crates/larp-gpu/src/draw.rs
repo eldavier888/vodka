@@ -3754,6 +3754,8 @@ macro_rules! once {
 /// dispatches, the stand-ins recorded after them and those that found no
 /// image; logged every 5 s.
 static AMBIENT_COUNTS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+/// The resolve's dispatches without a stand-in, by why ([`crate::ambient::Why`]).
+static AMBIENT_WHY: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
 
 fn ambient_count(which: usize) {
     AMBIENT_COUNTS[which].fetch_add(1, Ordering::Relaxed);
@@ -3765,7 +3767,12 @@ fn ambient_count(which: usize) {
         Some(_) => {
             *last = Some(now);
             let [direct, indirect, ran, failed] = [0, 1, 2, 3].map(|i| AMBIENT_COUNTS[i].swap(0, Ordering::Relaxed));
-            tracing::info!(direct, indirect, ran, failed, "stand-in: the resolve's dispatches over 5 s");
+            let [not_found, other_image, not_made, not_kept, off, other] =
+                [0, 1, 2, 3, 4, 5].map(|i| AMBIENT_WHY[i].swap(0, Ordering::Relaxed));
+            tracing::info!(
+                direct, indirect, ran, failed, not_found, other_image, not_made, not_kept, off, other,
+                "stand-in: the resolve's dispatches over 5 s (failed: why)"
+            );
         }
         None => *last = Some(now),
     }
@@ -6459,6 +6466,7 @@ impl State {
                         ambient_count(2);
                     }
                 } else if resolve {
+                    AMBIENT_WHY[crate::ambient::why_not() as usize].fetch_add(1, Ordering::Relaxed);
                     ambient_count(3);
                 }
             }
@@ -6530,6 +6538,7 @@ impl State {
     /// slots (`HostHeap::mirror`).
     fn ambient(&self, list: &HostList, p: &HostPipeline, role: crate::ambient::Role) -> bool {
         use crate::ambient::{AIR, DEPTH, LIGHT, MISS_DEPTH, MISS_LIGHT, MissNote, RADIANCE, Role, Views};
+        crate::ambient::not_because(crate::ambient::Why::Other);
         let Some(t) = p.stages.first().map(|s| s.translated()) else {
             return false;
         };
@@ -6739,6 +6748,7 @@ impl State {
             return bound;
         }
         let (Some((of, image)), Some((seen, depth))) = (image, depth) else {
+            crate::ambient::not_because(crate::ambient::Why::NotFound);
             // Once per role: what the program's tables hold, to find its image.
             static SEEN: std::sync::Mutex<Vec<Role>> = std::sync::Mutex::new(Vec::new());
             let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -6776,6 +6786,7 @@ impl State {
             if TOLD.fetch_add(1, Ordering::Relaxed) < 8 {
                 tracing::warn!(?role, program = %p.name, format = of.Format.0, image = ?(of.Width, of.Height), depth = ?(seen.Width, seen.Height, seen.Format.0), "no stand-in for the indirect light: another image");
             }
+            crate::ambient::not_because(crate::ambient::Why::OtherImage);
             if without_depth(&of, image) {
                 crate::ambient::note_miss(MissNote::Bound);
                 return true;
@@ -11151,6 +11162,7 @@ impl State {
                         ambient_count(2);
                     }
                 } else if resolve {
+                    AMBIENT_WHY[crate::ambient::why_not() as usize].fetch_add(1, Ordering::Relaxed);
                     ambient_count(3);
                 }
             }

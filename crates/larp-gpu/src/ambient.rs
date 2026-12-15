@@ -1520,21 +1520,52 @@ fn gathered_for(views: &Views, ask: bool) -> bool {
 /// After the title's program of that role, in `list` with the program's view
 /// heap set. Replaces the list's compute root signature and pipeline; false
 /// if it recorded nothing.
+/// Why the last stand-in of this thread was not recorded ([`Why`]), for the
+/// line of the resolve's dispatches (`draw`).
+pub(crate) fn why_not() -> Why {
+    WHY.get()
+}
+
+pub(crate) fn not_because(why: Why) -> bool {
+    WHY.set(why);
+    false
+}
+
+thread_local! {
+    static WHY: std::cell::Cell<Why> = const { std::cell::Cell::new(Why::Other) };
+}
+
+/// Why a stand-in was not recorded after the title's program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Why {
+    /// The program's tables hold no image or depth the stand-in reads.
+    NotFound,
+    /// They do, of another format or size.
+    OtherImage,
+    /// Its pipelines are not made yet (made aside, `LARP_AMBIENT_ASIDE`).
+    NotMade,
+    /// This frame's light is not kept yet: an earlier dispatch of the frame.
+    NotKept,
+    /// Turned off, or a small viewport left out.
+    Off,
+    Other,
+}
+
 pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     use std::sync::atomic::Ordering;
     if exp_ambient_clean() && is_small_secondary_viewport(views.size) {
-        return false;
+        return not_because(Why::Off);
     }
     let Some(pass) = pass() else {
-        return false;
+        return not_because(Why::NotMade);
     };
     // The share of the estimate, and the constant (for reflections: the
     // share of the title's sky kept); the keep runs for either stand-in.
     let (level, constant) = match (role, set(), specular()) {
         (Role::Miss, _, Some(s)) => (s.share, s.sky),
-        (Role::Miss, _, None) => return false,
+        (Role::Miss, _, None) => return not_because(Why::Off),
         (Role::Radiance, Set::Off, Some(_)) => (0.0, 0.0),
-        (_, Set::Off, _) => return false,
+        (_, Set::Off, _) => return not_because(Why::Off),
         (_, Set::Estimate(level), _) => (level, 0.0f32),
         (_, Set::Constant(level), _) => (0.0, level),
     };
@@ -1543,10 +1574,10 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
         if role == Role::Miss {
             note_miss(MissNote::NotReady);
         }
-        return false;
+        return not_because(Why::NotKept);
     }
     if role == Role::Air && (constant > 0.0 || air() == 0.0) {
-        return false;
+        return not_because(Why::Off);
     }
     static SAID: Mutex<u32> = Mutex::new(0);
     {
