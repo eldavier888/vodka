@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.10
+
+- Les reflets sur les sols et les vitres ne laissent plus de traînées et ne sont plus dédoublés.
+
 ## 0.7.3.9
 
 - Le son et la gestion de la mémoire demandent moins de travail au processeur. Le son lui-même ne change pas.

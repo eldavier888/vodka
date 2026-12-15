@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.10
+
+- Reflections on floors and windows no longer leave trails or show double.
+
 ## 0.7.3.9
 
 - Sound and memory work take less processor time. The sound itself is unchanged.

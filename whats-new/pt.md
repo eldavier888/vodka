@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.10
+
+- Os reflexos em chãos e janelas já não deixam rasto nem aparecem duplicados.
+
 ## 0.7.3.9
 
 - O som e a gestão da memória usam menos o processador. O som em si não muda.

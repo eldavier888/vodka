@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.10
+
+- Spiegelungen auf Böden und Fenstern ziehen keine Schlieren mehr und erscheinen nicht mehr doppelt.
+
 ## 0.7.3.9
 
 - Ton und Speicherverwaltung brauchen weniger Prozessorzeit. Der Ton selbst bleibt gleich.

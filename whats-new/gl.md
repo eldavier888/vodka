@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.10
+
+- Os reflexos no chan e nas fiestras xa non deixan rastro nin se ven dobres.
+
 ## 0.7.3.9
 
 - O son e a xestión da memoria usan menos o procesador. O son en si non cambia.

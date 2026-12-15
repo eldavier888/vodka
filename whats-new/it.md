@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.10
+
+- I riflessi su pavimenti e finestre non lasciano più scie e non appaiono più doppi.
+
 ## 0.7.3.9
 
 - L'audio e la gestione della memoria richiedono meno lavoro al processore. L'audio in sé non cambia.

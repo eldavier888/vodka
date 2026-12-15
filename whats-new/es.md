@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.10
+
+- Los reflejos en suelos y ventanas ya no dejan estelas ni se ven dobles.
+
 ## 0.7.3.9
 
 - El sonido y la gestión de la memoria usan menos el procesador. El sonido en sí no cambia.

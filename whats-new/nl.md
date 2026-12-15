@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.10
+
+- Reflecties op vloeren en ramen laten geen sporen meer achter en worden niet meer dubbel getoond.
+
 ## 0.7.3.9
 
 - Geluid en geheugenbeheer kosten minder processortijd. Het geluid zelf blijft hetzelfde.

@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.10
+
+- Zeminlerdeki ve camlardaki yansımalar artık iz bırakmıyor ve çift görünmüyor.
+
 ## 0.7.3.9
 
 - Ses ve bellek işleri işlemciyi daha az yoruyor. Sesin kendisi değişmiyor.

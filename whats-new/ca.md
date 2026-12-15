@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.10
+
+- Els reflexos a terra i a les finestres ja no deixen rastre ni es veuen dobles.
+
 ## 0.7.3.9
 
 - El so i la gestió de la memòria fan servir menys el processador. El so en si no canvia.

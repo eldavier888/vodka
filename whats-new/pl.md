@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.10
+
+- Odbicia na podłogach i szybach nie zostawiają już smug i nie są podwójne.
+
 ## 0.7.3.9
 
 - Dźwięk i obsługa pamięci zajmują mniej czasu procesora. Sam dźwięk się nie zmienia.

@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.10
+
+- Reflexiile pe podele și ferestre nu mai lasă dâre și nu mai apar dublate.
+
 ## 0.7.3.9
 
 - Sunetul și gestionarea memoriei folosesc mai puțin procesorul. Sunetul în sine nu se schimbă.
