@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.9
+
+- El so i la gestió de la memòria fan servir menys el processador. El so en si no canvia.
+
 ## 0.7.3.8
 
 - Quan el joc s'atura perquè un dels seus fitxers està malmès o incomplet, el registre ara diu quin fitxer cal tornar a copiar.

@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.9
+
+- Sunetul și gestionarea memoriei folosesc mai puțin procesorul. Sunetul în sine nu se schimbă.
+
 ## 0.7.3.8
 
 - Când jocul se oprește pentru că unul dintre fișierele lui este deteriorat sau incomplet, jurnalul spune acum ce fișier trebuie copiat din nou.

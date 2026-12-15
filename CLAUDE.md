@@ -78,6 +78,15 @@ the title is not named in this repository (AGENTS.md).
   its rain.rs (upstream's opt-in Rain Fix, not here) and without the `steady_out` lines of
   v0.7.4's PromotedStageCache. Its card copy barriers keep SYNC_ALL on the source; upstream
   narrowed them in 7e11294 (GPU time only, not taken).
+- Also taken alone from v0.7.4 (0.7.3.9): a99e7d9's watch.rs stripe mask; from 24c529a only
+  safecopy.rs (+1 line of fillclose.rs), xmem.rs, apu.rs (not apu/workers.rs), xma.rs (with
+  `LARP_XMA_SIMD` in the manifest's runtime-only list) and audio.rs. Left out of 24c529a on
+  purpose: host.rs/renderopt.rs (narrowed TARGET_VIEW_EPOCH, likely upstream #2862), draw.rs
+  (PromotedStageCache), rt.rs, titleviews.rs, streaming and scheduling.
+- crates/larp-loader/src/crash.rs `past_archive_end`: the int3 at larp-image+0x4ffd8b8
+  (upstream #2825/#2877) is the title refusing to read past an archive's end: a damaged or
+  incomplete game file, not memory (PR #1421 misreads file offsets as pointers). The crash
+  line names the archive (dstorage registers names, `name_archives_with`).
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`

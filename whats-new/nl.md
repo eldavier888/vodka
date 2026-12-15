@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.9
+
+- Geluid en geheugenbeheer kosten minder processortijd. Het geluid zelf blijft hetzelfde.
+
 ## 0.7.3.8
 
 - Als het spel stopt omdat een van zijn bestanden beschadigd of onvolledig is, zegt het logboek nu welk bestand je opnieuw moet kopiëren.

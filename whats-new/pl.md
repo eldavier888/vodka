@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.9
+
+- Dźwięk i obsługa pamięci zajmują mniej czasu procesora. Sam dźwięk się nie zmienia.
+
 ## 0.7.3.8
 
 - Gdy gra zatrzymuje się, bo jeden z jej plików jest uszkodzony lub niepełny, dziennik podaje teraz, który plik skopiować ponownie.

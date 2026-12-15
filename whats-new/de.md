@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.9
+
+- Ton und Speicherverwaltung brauchen weniger Prozessorzeit. Der Ton selbst bleibt gleich.
+
 ## 0.7.3.8
 
 - Wenn das Spiel stoppt, weil eine seiner Dateien beschädigt oder unvollständig ist, nennt das Protokoll jetzt die Datei, die neu kopiert werden muss.

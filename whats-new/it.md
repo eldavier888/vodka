@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.9
+
+- L'audio e la gestione della memoria richiedono meno lavoro al processore. L'audio in sé non cambia.
+
 ## 0.7.3.8
 
 - Quando il gioco si ferma perché uno dei suoi file è danneggiato o incompleto, il registro ora indica quale file copiare di nuovo.

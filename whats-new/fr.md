@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.9
+
+- Le son et la gestion de la mémoire demandent moins de travail au processeur. Le son lui-même ne change pas.
+
 ## 0.7.3.8
 
 - Quand le jeu s'arrête parce qu'un de ses fichiers est abîmé ou incomplet, le journal indique maintenant quel fichier copier de nouveau.

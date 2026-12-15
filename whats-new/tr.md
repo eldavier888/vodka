@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.9
+
+- Ses ve bellek işleri işlemciyi daha az yoruyor. Sesin kendisi değişmiyor.
+
 ## 0.7.3.8
 
 - Oyun, dosyalarından biri bozuk veya eksik olduğu için durduğunda, kayıt artık hangi dosyanın yeniden kopyalanacağını söylüyor.

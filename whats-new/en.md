@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.9
+
+- Sound and memory work take less processor time. The sound itself is unchanged.
+
 ## 0.7.3.8
 
 - When the game stops because one of its files is damaged or incomplete, the log now says which file to copy again.

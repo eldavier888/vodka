@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.9
+
+- El sonido y la gestión de la memoria usan menos el procesador. El sonido en sí no cambia.
+
 ## 0.7.3.8
 
 - Cuando el juego se detiene porque uno de sus archivos está dañado o incompleto, el registro ahora dice qué archivo volver a copiar.

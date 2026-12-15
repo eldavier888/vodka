@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.9
+
+- O som e a gestão da memória usam menos o processador. O som em si não muda.
+
 ## 0.7.3.8
 
 - Quando o jogo para porque um dos seus ficheiros está danificado ou incompleto, o registo indica agora que ficheiro copiar de novo.

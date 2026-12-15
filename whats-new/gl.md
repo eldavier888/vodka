@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.9
+
+- O son e a xestión da memoria usan menos o procesador. O son en si non cambia.
+
 ## 0.7.3.8
 
 - Cando o xogo se detén porque un dos seus ficheiros está danado ou incompleto, o rexistro agora di que ficheiro hai que copiar de novo.
