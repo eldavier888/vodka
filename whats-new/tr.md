@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.6
+
+- GeForce GTX 9 ve 10: yanıp sönen ışık ve siyah yüzler için düzeltme.
+
 ## 0.7.3.5
 
 - Kalabalık sokaklarda daha akıcı sürüş: oyun artık aynı işi iki kez yapmıyor.

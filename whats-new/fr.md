@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.6
+
+- GeForce GTX 9 et 10 : correction de la lumière qui clignote et des visages noirs.
+
 ## 0.7.3.5
 
 - Conduite plus fluide dans les rues animées : le jeu ne fait plus deux fois le même travail.

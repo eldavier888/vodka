@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.6
+
+- GeForce GTX 9 and 10: a fix for flashing light and black faces.
+
 ## 0.7.3.5
 
 - Smoother driving in busy streets: the game no longer does the same work twice.

@@ -276,7 +276,8 @@ enum Console {
 /// (`Run-Pascal.cmd`) has them: far shadow mesh draws left out, the
 /// indirect-light stand-in on (interiors are dark without it), and the three
 /// indirect-light programs left out that walk ray-tracing structures nothing
-/// builds there, which leaves grain indoors.
+/// builds there, which leaves grain indoors; and VODKA v0.7.2's promoted
+/// bindings off, which the stand-in was not written for.
 fn bundled_defaults() {
     let Some(beside) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
         return;
@@ -297,6 +298,11 @@ fn bundled_defaults() {
             ("LARP_AMBIENT", "0.8"),
             ("LARP_AMBIENT_ASIDE", "1"),
             ("LARP_SKIP_PIPELINES", "f22a76fcb967ee59,b58eb3ca6ee46427,f607780aa8e502d0"),
+            // The stand-in finds the light's images among the resolve's table
+            // entries; v0.7.2's promoted bindings move many of them to root
+            // views, and it then gave up on about 70% of frames on a GTX 1080:
+            // the light flashed and faces turned black.
+            ("LARP_PROMOTE_BINDINGS", "0"),
         ] {
             if unset(name) {
                 defaults.push((name, value.into()));

@@ -58,6 +58,9 @@ the title is not named in this repository (AGENTS.md).
   has fast math that keeps NaN (`FINITE_CHECKS`, upstream PR #1157); the five pixel programs
   that hang the card and the widened descriptor join are off (upstream PR #1632, there behind
   `LARP_KILLS_GO_ON=rdna-exclusions`).
+- apps/larp/src/main.rs `bundled_defaults()`: GTX 9/10 (`d3d12.dll` beside the exe) also get
+  `LARP_PROMOTE_BINDINGS=0`: the light stand-in finds its images in table entries, which
+  promoted bindings move (on a GTX 1080 it failed on ~70% of frames: flashing light, black faces).
 - crates/larp-gpu/src/intel.rs: Intel Arc under Windows, ported from larp #6591 (upstream has
   no Arc support on Windows). One flag, `larp_shader::emit::host_is_intel`, also drives the
   translator's forms and the replacements' `*.intel.dxil` (`LARP_COMMITTED_GUARD` in

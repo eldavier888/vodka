@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.6
+
+- GeForce GTX 9 und 10: flackerndes Licht und schwarze Gesichter behoben.
+
 ## 0.7.3.5
 
 - Flüssigeres Fahren in belebten Straßen: Das Spiel erledigt dieselbe Arbeit nicht mehr doppelt.

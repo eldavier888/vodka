@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.6
+
+- GeForce GTX 9 și 10: remediere pentru lumina care pâlpâie și fețele negre.
+
 ## 0.7.3.5
 
 - Condus mai fluid pe străzi aglomerate: jocul nu mai face aceeași muncă de două ori.

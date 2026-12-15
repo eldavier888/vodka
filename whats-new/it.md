@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.6
+
+- GeForce GTX 9 e 10: corretti la luce che lampeggia e i volti neri.
+
 ## 0.7.3.5
 
 - Guida più fluida nelle strade affollate: il gioco non ripete più due volte lo stesso lavoro.

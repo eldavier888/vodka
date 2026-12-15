@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.6
+
+- GeForce GTX 9 i 10: poprawka migającego światła i czarnych twarzy.
+
 ## 0.7.3.5
 
 - Płynniejsza jazda po ruchliwych ulicach: gra nie wykonuje już dwa razy tej samej pracy.

@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.6
+
+- GeForce GTX 9 i 10: es corregeixen la llum que parpelleja i les cares negres.
+
 ## 0.7.3.5
 
 - Conducció més fluida als carrers concorreguts: el joc ja no fa la mateixa feina dues vegades.

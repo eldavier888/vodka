@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.6
+
+- GeForce GTX 9 en 10: een oplossing voor knipperend licht en zwarte gezichten.
+
 ## 0.7.3.5
 
 - Vloeiender rijden in drukke straten: het spel doet hetzelfde werk niet meer dubbel.
