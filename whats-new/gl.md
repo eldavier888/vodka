@@ -1,0 +1,27 @@
+# Novidades
+
+## 0.7.3.5
+
+- Condución máis fluída en rúas concorridas: o xogo xa non fai o mesmo traballo dúas veces.
+- Menos traballo para o procesador, o que axuda aos PC antigos ou máis lentos.
+
+## 0.7.3.4
+
+- Primeira compatibilidade coas tarxetas Intel Arc B570 e B580. Aínda experimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 e 9000: corríxense bloqueos do xogo.
+- Radeon RX 9000: corríxense cores estrañas na luz e no fume.
+- A memoria de vídeo libérase antes, para sesións longas máis fluídas.
+
+## 0.7.3.2
+
+- GeForce RTX 40: corríxense os cadrados negros na imaxe.
+- Corríxense os tiróns que chegaron con VODKA 0.7.3.
+- GeForce GTX 9 e 10: corríxese a luz incorrecta arredor das lámpadas.
+
+## 0.7.3.1
+
+- O xogo escolle axustes axeitados para a túa tarxeta gráfica.
+- DLSS, FSR e XeSS descárganse por ti se a túa tarxeta pode usalos.

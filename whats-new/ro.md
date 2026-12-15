@@ -1,0 +1,27 @@
+# Noutăți
+
+## 0.7.3.5
+
+- Condus mai fluid pe străzi aglomerate: jocul nu mai face aceeași muncă de două ori.
+- Mai puțină muncă pentru procesor, ceea ce ajută PC-urile mai vechi sau mai lente.
+
+## 0.7.3.4
+
+- Primul suport pentru plăcile Intel Arc B570 și B580. Încă experimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 și 9000: remediere pentru blocarea jocului.
+- Radeon RX 9000: remediere pentru culori ciudate în lumină și fum.
+- Memoria video este eliberată mai devreme, pentru sesiuni lungi mai fluide.
+
+## 0.7.3.2
+
+- GeForce RTX 40: remediere pentru pătratele negre din imagine.
+- Remediere pentru sacadările apărute cu VODKA 0.7.3.
+- GeForce GTX 9 și 10: remediere pentru lumina greșită din jurul lămpilor.
+
+## 0.7.3.1
+
+- Jocul alege setări potrivite pentru placa ta grafică.
+- DLSS, FSR și XeSS sunt descărcate pentru tine dacă placa ta le poate folosi.

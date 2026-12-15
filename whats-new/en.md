@@ -1,0 +1,27 @@
+# What's new
+
+## 0.7.3.5
+
+- Smoother driving in busy streets: the game no longer does the same work twice.
+- Less work for the processor, which helps older and slower PCs.
+
+## 0.7.3.4
+
+- First support for Intel Arc B570 and B580 cards. Still experimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 and 9000: a fix for freezes.
+- Radeon RX 9000: a fix for strange colours in light and smoke.
+- Video memory is freed sooner, for smoother long sessions.
+
+## 0.7.3.2
+
+- GeForce RTX 40: a fix for black squares in the picture.
+- A fix for the stutters that came with VODKA 0.7.3.
+- GeForce GTX 9 and 10: a fix for wrong light around lamps.
+
+## 0.7.3.1
+
+- The game picks settings that suit your graphics card.
+- DLSS, FSR and XeSS are downloaded for you when your card can use them.

@@ -1,0 +1,25 @@
+# What's new
+
+What changed in each version, in plain words. Pick your language:
+
+- [English](en.md)
+- [Français](fr.md)
+- [Deutsch](de.md)
+- [Español](es.md)
+- [Italiano](it.md)
+- [Português](pt.md)
+- [Nederlands](nl.md)
+- [Polski](pl.md)
+- [Română](ro.md)
+- [Català](ca.md)
+- [Galego](gl.md)
+- [Русский](ru.md)
+- [Українська](uk.md)
+- [Türkçe](tr.md)
+- [العربية](ar.md)
+- [فارسی](fa.md)
+- [ไทย](th.md)
+- [한국어](ko.md)
+- [日本語](ja.md)
+- [简体中文](zh-Hans.md)
+- [繁體中文](zh-Hant.md)

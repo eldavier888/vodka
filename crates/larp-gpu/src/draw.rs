@@ -41,10 +41,52 @@ enum Root {
     None,
     /// A descriptor table's first descriptor (an address in a heap).
     Table(u64),
+    // Three dwords fit beside the discriminant without enlarging a root.
+    Inline { words: [u32; 3], len: u8 },
     Constants(Vec<u32>),
     /// A root view's GPU address, and the size the engine's setter stored
     /// for it right before the bind (`crate::rootsize`; 0: none).
     View(u64, u64),
+}
+
+impl Root {
+    fn write_constants(&mut self, offset: usize, values: &[u32]) {
+        let end = offset + values.len();
+        if let Self::Constants(words) = self {
+            if words.len() < end {
+                words.resize(end, 0);
+            }
+            words[offset..end].copy_from_slice(values);
+            return;
+        }
+        if end <= 3 {
+            let (mut words, len) = match *self {
+                Self::Inline { words, len } => (words, len),
+                _ => ([0; 3], 0),
+            };
+            // These are at most three dwords. Avoid a variable-size memcpy
+            // in the single-value setter and simple whole-block updates.
+            match values {
+                [x] => words[offset] = *x,
+                [x, y] => {
+                    words[offset] = *x;
+                    words[offset + 1] = *y;
+                }
+                [x, y, z] => words = [*x, *y, *z],
+                _ => debug_assert!(values.is_empty()),
+            }
+            *self = Self::Inline { words, len: len.max(end as u8) };
+            return;
+        }
+        // Preserve the prefix and any unwritten gap when a partial update
+        // first reaches beyond the inline block.
+        let mut larger = vec![0; end];
+        if let Self::Inline { words, .. } = self {
+            larger[..words.len()].copy_from_slice(words);
+        }
+        larger[offset..].copy_from_slice(values);
+        *self = Self::Constants(larger);
+    }
 }
 
 #[repr(C)]
@@ -539,6 +581,25 @@ fn every_rebound_stride_table_lives_until_the_list_is_released() {
     }
 }
 
+/// A promoted table CBV resolved for the current list (`State::cbv_gpu_cache`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CachedCbv {
+    gpu: u64,
+    /// The list's `indirect_epoch` when the entry was made or last checked.
+    epoch: u64,
+    /// Set when `gpu` is list scratch filled from title memory at submission.
+    fill: Option<CbvFill>,
+}
+
+/// Where a cached submission-time scratch fill reads its constants from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CbvFill {
+    /// A fed heap copy's range that the card does not write.
+    Fed,
+    /// Title memory outside the fed heap, pieces and owned regions.
+    Title,
+}
+
 /// What one title list has set, and what its host list was last given.
 #[derive(Default)]
 pub(crate) struct State {
@@ -730,10 +791,14 @@ pub(crate) struct State {
     noted_pipelines: crate::host::FastSet<usize>,
     /// Buffered free-threaded `IUnknown` holds flushed via `HostList::keep_batch`.
     kept_unk: Vec<KeptUnk>,
-    /// `(HostList::id, refresh_epoch, indirect_epoch, stage::seq)` for which `cbv_gpu_cache` holds
+    /// `(HostList::id, refresh_epoch, stage::seq)` for which `cbv_gpu_cache` holds
     /// resolved 256-byte-aligned GPU VAs for promoted static table CBVs.
-    cbv_cache_key: (u64, u64, u64, u64),
-    cbv_gpu_cache: crate::host::FastMap<(u64, u32), u64>,
+    cbv_cache_key: (u64, u64, u64),
+    /// The list's `indirect_epoch` at the last [`State::prepare_cbv_cache`].
+    /// Entries from an earlier epoch are checked again before reuse
+    /// ([`State::cached_cbv`]).
+    cbv_epoch: u64,
+    cbv_gpu_cache: crate::host::FastMap<(u64, u32), CachedCbv>,
     /// `(HostList::id, refresh_epoch, stage::seq, objects_emptied)` for which
     /// `srv_gpu_cache` holds resolved 16-byte-aligned `(gpu_va, bias)` pairs for
     /// promoted static constant-offset table buffer SRVs keyed by `(i, generation, max_bytes)`.
@@ -1343,6 +1408,18 @@ fn promoted_mirror_source(list: &HostList, address: u64, len: u64) -> PromotedSo
     })
 }
 
+/// Whether a promoted CBV's title-memory scratch fill would still be made
+/// from the CPU now: the range is outside the fed heap, pieces and owned
+/// regions, and no GPU write of this list or a flight covers it
+/// (`State::promoted_constant_shadow`).
+fn title_fill_still_cpu(list: &HostList, address: u64, size: u32) -> bool {
+    let len = u64::from(size);
+    !crate::heapfeed::holds(address, len)
+        && !crate::pieces::holds(address, len)
+        && !crate::regions::owned(address as usize, len as usize)
+        && promoted_mirror_source(list, address, len) == PromotedSource::Cpu
+}
+
 #[test]
 fn descriptor_tails_are_disjoint_and_heap_local() {
     let mut slots = SingleSlots { heap: 7, remaining: 20..28 };
@@ -1704,6 +1781,7 @@ impl State {
         self.own_cache_list = 0;
         self.own_table_cache.clear();
         self.cbv_cache_key = Default::default();
+        self.cbv_epoch = 0;
         self.cbv_gpu_cache.clear();
         self.srv_cache_key = (0, 0, 0, 0);
         self.srv_gpu_cache.clear();
@@ -3897,6 +3975,7 @@ impl State {
             kept_unk,
             corner,
             cbv_cache_key,
+            cbv_epoch,
             cbv_gpu_cache,
             srv_cache_key,
             srv_gpu_cache,
@@ -3998,6 +4077,7 @@ impl State {
         kept_unk.reuse();
         *corner = None;
         *cbv_cache_key = Default::default();
+        *cbv_epoch = 0;
         cbv_gpu_cache.clear();
         *srv_cache_key = (0, 0, 0, 0);
         srv_gpu_cache.clear();
@@ -4384,16 +4464,10 @@ impl State {
     pub(crate) fn set_constants(&mut self, compute: bool, slot: u32, values: &[u32], offset: u32) {
         let roots = self.roots(compute);
         let s = slot as usize;
-        if !matches!(roots.get(s), Some(Root::Constants(_))) {
-            set(roots, slot, Root::Constants(Vec::new()));
+        if roots.len() <= s {
+            roots.resize(s + 1, Root::None);
         }
-        if let Root::Constants(c) = &mut roots[s] {
-            let end = offset as usize + values.len();
-            if c.len() < end {
-                c.resize(end, 0);
-            }
-            c[offset as usize..end].copy_from_slice(values);
-        }
+        roots[s].write_constants(offset as usize, values);
     }
 
     pub(crate) fn set_vertex_buffers(&mut self, start: u32, views: &[VertexView]) {
@@ -4723,6 +4797,10 @@ impl State {
                     0
                 }
             },
+            (Some(Root::Inline { words, .. }), RootType::Constants) => {
+                // All unused words are zero, as for a missing dword below.
+                words.get(dword as usize).copied().unwrap_or(0)
+            }
             (Some(Root::Constants(c)), RootType::Constants) => {
                 c.get(dword as usize).copied().unwrap_or(0)
             }
@@ -4838,6 +4916,7 @@ impl State {
         for root in self.roots_ref(compute) {
             match root {
                 Root::View(address, _) => addresses.push(*address),
+                Root::Inline { words, len } => constants.extend_from_slice(&words[..usize::from(*len)]),
                 Root::Constants(values) => constants.extend_from_slice(values),
                 _ => {}
             }
@@ -6122,6 +6201,9 @@ impl State {
                     Root::Table(a) => {
                         let _ = write!(text, " {slot}=table {a:#x}");
                     }
+                    Root::Inline { words, len } => {
+                        let _ = write!(text, " {slot}=constants {:x?}", &words[..usize::from(*len)]);
+                    }
                     Root::Constants(v) => {
                         let _ = write!(text, " {slot}=constants {:x?}", &v[..v.len().min(48)]);
                     }
@@ -6393,6 +6475,7 @@ impl State {
             .and_then(|t| t.used.iter().find(|u| u.root == RootType::Constants))
             .and_then(|u| match self.roots_ref(true).get(usize::from(u.slot)) {
                 Some(Root::Constants(c)) => c.first().copied(),
+                Some(&Root::Inline { words, len }) => (len != 0).then_some(words[0]),
                 _ => None,
             })
             .unwrap_or(u32::MAX)
@@ -7841,12 +7924,40 @@ impl State {
 
     /// Both table CBVs and SRVs backed by constant records can reuse the
     /// same scratch copy only until a command may have written its source.
+    /// A barrier or a writing command advances `indirect_epoch` without
+    /// clearing the cache: [`State::cached_cbv`] checks older entries again.
     fn prepare_cbv_cache(&mut self, refresh: (u64, u64), indirect_epoch: u64, seq: u64) {
-        let key = (refresh.0, refresh.1, indirect_epoch, seq);
+        let key = (refresh.0, refresh.1, seq);
         if self.cbv_cache_key != key {
             self.cbv_cache_key = key;
             self.cbv_gpu_cache.clear();
         }
+        self.cbv_epoch = indirect_epoch;
+    }
+
+    /// The cached GPU address of `range`, if it still holds the constants.
+    ///
+    /// An entry from the current epoch is used as is. After an epoch change
+    /// only a scratch fill of the same kind (`fill`) is kept, and only while
+    /// `still_cpu` says no GPU write of this list or a flight covers its
+    /// source. A fill reads title memory at submission, so two fills of the
+    /// same range give the same bytes unless a GPU write lies between them.
+    /// Other entries (card copies, piece snapshots) are resolved again.
+    fn cached_cbv(&mut self, range: (u64, u32), fill: CbvFill, still_cpu: impl FnOnce() -> bool) -> Option<u64> {
+        let entry = self.cbv_gpu_cache.get_mut(&range)?;
+        if entry.epoch == self.cbv_epoch {
+            return Some(entry.gpu);
+        }
+        if entry.fill == Some(fill) && still_cpu() {
+            entry.epoch = self.cbv_epoch;
+            return Some(entry.gpu);
+        }
+        self.cbv_gpu_cache.remove(&range);
+        None
+    }
+
+    fn cache_cbv(&mut self, range: (u64, u32), gpu: u64, fill: Option<CbvFill>) {
+        self.cbv_gpu_cache.insert(range, CachedCbv { gpu, epoch: self.cbv_epoch, fill });
     }
 
     /// Constant records can be promoted to CBVs or reinterpreted as SRVs.
@@ -7907,12 +8018,16 @@ impl State {
                     .card_constants(shadow, address, u64::from(size))
                     .unwrap_or_else(|| crate::shadow::zeros().unwrap_or(0)));
             }
-            if let Some(&cached) = self.cbv_gpu_cache.get(&(address, size)) {
+            // The card does not write this range (checked above), so an
+            // earlier fill stays valid unless this list writes it.
+            if let Some(cached) = self.cached_cbv((address, size), CbvFill::Fed, || {
+                !list.defers_gpu_write(address as usize, size as usize)
+            }) {
                 return Ok(cached);
             }
             if let Some((_, _, sg, to)) = list.scratch_view(u64::from(size)) {
                 list.defer_fill(to, address as *const u8, size as usize, crate::host::StepFrom::FillTable);
-                self.cbv_gpu_cache.insert((address, size), sg);
+                self.cache_cbv((address, size), sg, Some(CbvFill::Fed));
                 return Ok(sg);
             }
             return Ok(crate::shadow::zeros().unwrap_or(0));
@@ -7920,7 +8035,7 @@ impl State {
         // Fast path 2: per-list cache for upload blocks, unwritten pieces, aligned
         // on-card buffers (scoped by prepare_cbv_cache),
         // and deferred CPU scratch fills.
-        if let Some(&cached) = self.cbv_gpu_cache.get(&(address, size)) {
+        if let Some(cached) = self.cached_cbv((address, size), CbvFill::Title, || title_fill_still_cpu(list, address, size)) {
             return Ok(cached);
         }
         // Upload block handed out by this list (if 256-byte aligned).
@@ -7928,13 +8043,13 @@ impl State {
             && let Some((_, gpu)) = self.upload_view(list, address)
             && gpu % 256 == 0
         {
-            self.cbv_gpu_cache.insert((address, size), gpu);
+            self.cache_cbv((address, size), gpu, None);
             return Ok(gpu);
         }
         if let Some(shadow) = self.promoted_constant_shadow(list, address, u64::from(size))? {
             let gpu = shadow.gpu(address);
             if gpu % 256 == 0 && shadow.room(address) >= u64::from(size).next_multiple_of(256) {
-                self.cbv_gpu_cache.insert((address, size), gpu);
+                self.cache_cbv((address, size), gpu, None);
                 return Ok(gpu);
             }
             if shadow.pieces_buffer()
@@ -7944,7 +8059,8 @@ impl State {
                 // SAFETY: `size` bytes of list scratch held until reset.
                 let into = unsafe { std::slice::from_raw_parts_mut(to, size as usize) };
                 if crate::host::read_title(from as *const u8, into) {
-                    self.cbv_gpu_cache.insert((address, size), sg);
+                    // A snapshot taken now: not a fill, so it ends with the epoch.
+                    self.cache_cbv((address, size), sg, None);
                     return Ok(sg);
                 }
             }
@@ -7955,7 +8071,7 @@ impl State {
         }
         if let Some((_, _, sg, to)) = list.scratch_view(u64::from(size)) {
             list.defer_fill(to, address as *const u8, size as usize, crate::host::StepFrom::FillTable);
-            self.cbv_gpu_cache.insert((address, size), sg);
+            self.cache_cbv((address, size), sg, Some(CbvFill::Title));
             return Ok(sg);
         }
         Ok(crate::shadow::zeros().unwrap_or(0))
@@ -8720,9 +8836,7 @@ impl State {
         let resource = match made {
             Ok(resource) => resource,
             Err(_) => {
-                if self.singles.heap == heap_key && self.singles.remaining.start == slot + 1 {
-                    self.singles.remaining.start = slot;
-                }
+                self.return_single(heap_key, slot);
                 return None;
             }
         };
@@ -10212,12 +10326,24 @@ impl State {
             Ok(Some(resource)) => self.held.push(HeldResource(resource)),
             Ok(None) => {}
             Err(error) => {
-                debug_assert_eq!(self.singles.remaining.start, index + 1);
-                self.singles.remaining.start = index;
+                self.return_single(heap_key, index);
                 return Err(error);
             }
         }
         Ok(Some(index))
+    }
+
+    /// Undo the immediately preceding single allocation if its view was never
+    /// published. A single can also come from the tail of a bundle batch.
+    #[cold]
+    fn return_single(&mut self, heap_key: usize, index: u32) {
+        for batch in [&mut self.singles, &mut self.bundle_slots] {
+            if batch.heap == heap_key && batch.remaining.start == index + 1 {
+                batch.remaining.start = index;
+                return;
+            }
+        }
+        debug_assert!(false, "unpublished slot did not come from either batch");
     }
 
     /// A retake or a carry can already have overwritten words, records
@@ -11932,6 +12058,47 @@ pub(crate) fn depth_bounds(list: &HostList, min: f32, max: f32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn short_constants_match_vector_updates_and_preserve_slot_size() {
+        use super::Root;
+        assert!(size_of::<Root>() <= size_of::<Vec<u32>>());
+        for mut root in [Root::None, Root::View(42, 8), Root::Table(42)] {
+            let mut reference = Vec::new();
+            for (offset, values) in [
+                (0, &[][..]),
+                (1, &[7]),
+                (2, &[9]),
+                (0, &[1, 2]),
+                (2, &[]),
+                (0, &[1, 2, 3]),
+                (1, &[4, 5]),
+                (6, &[4]),
+                (0, &[5]),
+                (3, &[6, 8]),
+                (9, &[]),
+            ] {
+                let end = offset + values.len();
+                reference.resize(reference.len().max(end), 0);
+                reference[offset..end].copy_from_slice(values);
+                root.write_constants(offset, values);
+                match &root {
+                    Root::Inline { words, len } => {
+                        assert_eq!(&words[..usize::from(*len)], reference);
+                        assert!(words[usize::from(*len)..].iter().all(|&x| x == 0));
+                    }
+                    Root::Constants(v) => {
+                        assert!(reference.len() > 3);
+                        assert_eq!(v, &reference);
+                    }
+                    _ => panic!("missing constants"),
+                }
+            }
+        }
+        let mut direct = Root::Table(42);
+        direct.write_constants(0, &[1, 2, 3, 4, 5]);
+        assert!(matches!(direct, Root::Constants(v) if v == [1, 2, 3, 4, 5]));
+    }
+
     use super::*;
 
     #[test]
@@ -12034,7 +12201,7 @@ mod tests {
         state.prepare_cbv_cache(list.refresh_key(), list.indirect_epoch(), crate::descriptor::stage::seq());
         let first = state.promoted_cbv_gpu(&list, false, 0, 0).unwrap();
         assert_ne!(first, 0);
-        assert_eq!(state.cbv_gpu_cache.get(&(address, 16)), Some(&first));
+        assert_eq!(state.cbv_gpu_cache.get(&(address, 16)).map(|c| c.gpu), Some(first));
         assert_eq!(state.promoted_cbv_gpu(&list, false, 0, 0).unwrap(), first);
         // A loose window starting in the null page is declined. No memory
         // at this synthetic address is read or submitted.
@@ -12072,16 +12239,17 @@ mod tests {
         state.prepare_cbv_cache((12, 4), 0, 2);
         assert_eq!(promoted_source(cbv.0 as usize, 4, false, no_flights), PromotedSource::Cpu);
         state.cache_srv_snapshot(srv, 0x9000);
-        state.cbv_gpu_cache.insert(cbv, 0x9100);
+        state.cache_cbv(cbv, 0x9100, Some(CbvFill::Title));
 
         // A store on this list advances the epoch before it is a flight.
         // Both reads miss and must use the shadow, even on a second miss
         // after the caches have already observed the new epoch.
+        let still_cpu = || promoted_source(cbv.0 as usize, cbv.1 as usize, true, no_flights) == PromotedSource::Cpu;
         for epoch in [1, 1, 2] {
             state.prepare_srv_cache((12, 4), epoch, 2);
             state.prepare_cbv_cache((12, 4), epoch, 2);
             assert_eq!(state.cached_srv(srv), None);
-            assert_eq!(state.cbv_gpu_cache.get(&cbv), None);
+            assert_eq!(state.cached_cbv(cbv, CbvFill::Title, still_cpu), None);
             assert_eq!(promoted_source(cbv.0 as usize, cbv.1 as usize, true, no_flights), PromotedSource::Card);
         }
     }
@@ -12097,14 +12265,50 @@ mod tests {
     }
 
     #[test]
-    fn promoted_cbv_scratch_expires_on_indirect_epoch_change() {
+    fn promoted_cbv_snapshots_expire_on_indirect_epoch_change() {
         let mut state = State::default();
         let range = (0x1004, 64);
         state.prepare_cbv_cache((12, 4), 8, 2);
-        state.cbv_gpu_cache.insert(range, 0x9000);
+        state.cache_cbv(range, 0x9000, None);
         state.prepare_cbv_cache((12, 4), 8, 2);
-        assert_eq!(state.cbv_gpu_cache[&range], 0x9000);
+        assert_eq!(state.cached_cbv(range, CbvFill::Title, || panic!("same epoch")), Some(0x9000));
+        // A card copy or a piece snapshot is resolved again, even where a
+        // fill of the range would still be made from the CPU.
         state.prepare_cbv_cache((12, 4), 9, 2);
+        assert_eq!(state.cached_cbv(range, CbvFill::Title, || true), None);
+        assert!(state.cbv_gpu_cache.is_empty());
+    }
+
+    #[test]
+    fn promoted_cbv_fills_survive_barriers_that_write_nothing_they_read() {
+        let mut state = State::default();
+        let (fed, title) = ((0x1004, 64), (0x2000, 16));
+        state.prepare_cbv_cache((12, 4), 8, 2);
+        state.cache_cbv(fed, 0x9000, Some(CbvFill::Fed));
+        state.cache_cbv(title, 0x9100, Some(CbvFill::Title));
+
+        // An unrelated barrier or writing draw: both fills are reused, and
+        // the check is not repeated within the new epoch.
+        state.prepare_cbv_cache((12, 4), 9, 2);
+        assert_eq!(state.cached_cbv(fed, CbvFill::Fed, || true), Some(0x9000));
+        assert_eq!(state.cached_cbv(title, CbvFill::Title, || true), Some(0x9100));
+        assert_eq!(state.cached_cbv(title, CbvFill::Title, || panic!("checked in epoch 9")), Some(0x9100));
+
+        // A GPU write covering the source drops the fill.
+        state.prepare_cbv_cache((12, 4), 10, 2);
+        assert_eq!(state.cached_cbv(title, CbvFill::Title, || false), None);
+        assert!(!state.cbv_gpu_cache.contains_key(&title));
+
+        // A fill is only kept for the path that made it.
+        assert_eq!(state.cached_cbv(fed, CbvFill::Title, || true), None);
+        assert!(state.cbv_gpu_cache.is_empty());
+
+        // A new list, refresh or descriptor sequence still clears everything.
+        state.cache_cbv(title, 0x9200, Some(CbvFill::Title));
+        state.prepare_cbv_cache((12, 5), 10, 2);
+        assert!(state.cbv_gpu_cache.is_empty());
+        state.cache_cbv(title, 0x9300, Some(CbvFill::Title));
+        state.prepare_cbv_cache((12, 5), 10, 3);
         assert!(state.cbv_gpu_cache.is_empty());
     }
 
@@ -12552,6 +12756,24 @@ mod tests {
     }
 
     #[test]
+    fn refused_single_returns_to_the_batch_it_came_from() {
+        let mut state = State::default();
+        state.singles = SingleSlots { heap: 7, remaining: 12..13 };
+        state.bundle_slots = SingleSlots { heap: 7, remaining: 41..43 };
+        let slot = state.singles.take(7).unwrap();
+        state.return_single(7, slot);
+        assert_eq!(state.singles.take(7), Some(12));
+        assert_eq!(state.singles.take(7), None);
+        for _ in 0..3 {
+            let slot = state.bundle_slots.run(7, 1).unwrap();
+            assert_eq!(slot, 41);
+            state.return_single(7, slot);
+            assert_eq!(state.singles.remaining, 13..13);
+        }
+        assert_eq!(state.bundle_slots.run(7, 2), Some(41));
+    }
+
+    #[test]
     fn single_slots_are_taken_in_order_from_the_current_heap() {
         let mut slots = SingleSlots { heap: 4, remaining: 12..14 };
         assert_eq!(slots.take(4), Some(12));
@@ -12592,7 +12814,7 @@ mod tests {
     fn promoted_scratch_addresses_expire_on_table_release_and_state_clear() {
         let mut state = State::default();
         for reset in [State::tables_done, State::clear] {
-            state.cbv_gpu_cache.insert((0x1004, 64), 0x2000);
+            state.cache_cbv((0x1004, 64), 0x2000, Some(CbvFill::Title));
             state.fed_srv_pad_cache.insert((0x1004, 4, 16), 0x2100);
             reset(&mut state);
             assert!(state.cbv_gpu_cache.is_empty());

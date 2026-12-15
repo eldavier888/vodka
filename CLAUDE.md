@@ -13,6 +13,10 @@ the title is not named in this repository (AGENTS.md).
 - Build and test the exact commit before pushing (`git status` clean first). Run
   `cargo test` for crates that test on this machine.
 - Push to `main` of `eldavier888/vodka`; launchers pull from it.
+- A push players can notice adds a version to `whats-new/` (`<VODKA version>.<ours>`), in
+  every language there, in plain words without technical terms; say "experimental" for what
+  nobody has tried. The program prints it once in the launcher's log (`whats_new.rs`); a
+  test fails when a language is left behind.
 - Merges with upstream or other forks: after resolving, grep the result for code that
   became unused (dead-code warnings after a merge often mean one side's fix was dropped).
 
@@ -62,7 +66,8 @@ the title is not named in this repository (AGENTS.md).
   Left out: larp's allocator per list and list cut (its testers: 3 fps with, 20 to 25
   without), emulated barycentrics (A-series).
 - Taken early from open upstream PRs: #2414, #2311, #2327, #2329, #2256, and for less CPU
-  time #2258, #2239, #2229, #2037, #2057, #1616. Drop ours when
+  time #2258, #2239, #2229, #2037, #2057, #1616, #2469 (the second part of the v0.7.3
+  stutter), #2478, #2473 (with `miss_layer` reading `Root::Inline`), #2453, #2454. Drop ours when
   upstream merges them.
 
 ## Checking shaders without the game or the card

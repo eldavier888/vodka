@@ -1,0 +1,27 @@
+# Nouveautés
+
+## 0.7.3.5
+
+- Conduite plus fluide dans les rues animées : le jeu ne fait plus deux fois le même travail.
+- Moins de travail pour le processeur, ce qui aide les PC anciens ou plus lents.
+
+## 0.7.3.4
+
+- Première prise en charge des cartes Intel Arc B570 et B580. Encore expérimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 et 9000 : correction de blocages du jeu.
+- Radeon RX 9000 : correction de couleurs étranges dans la lumière et la fumée.
+- La mémoire vidéo est libérée plus tôt, pour de longues parties plus fluides.
+
+## 0.7.3.2
+
+- GeForce RTX 40 : correction de carrés noirs dans l'image.
+- Correction des saccades apparues avec VODKA 0.7.3.
+- GeForce GTX 9 et 10 : correction de la mauvaise lumière autour des lampes.
+
+## 0.7.3.1
+
+- Le jeu choisit des réglages adaptés à votre carte graphique.
+- DLSS, FSR et XeSS sont téléchargés pour vous si votre carte peut les utiliser.

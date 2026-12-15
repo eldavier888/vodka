@@ -35,6 +35,7 @@ mod shader;
 mod subrender;
 mod translate;
 mod weather;
+mod whats_new;
 
 use std::path::PathBuf;
 
@@ -438,6 +439,7 @@ fn main() -> Result<()> {
         } => {
             // Mods load before the title is mapped and started, as LarpCity's do.
             if execute {
+                whats_new::at_start();
                 mods::start_ultrawide(exe.parent());
                 mods::load_mods();
             }

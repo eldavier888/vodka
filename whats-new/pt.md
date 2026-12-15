@@ -1,0 +1,27 @@
+# Novidades
+
+## 0.7.3.5
+
+- Condução mais fluida em ruas movimentadas: o jogo já não faz o mesmo trabalho duas vezes.
+- Menos trabalho para o processador, o que ajuda PCs antigos ou mais lentos.
+
+## 0.7.3.4
+
+- Primeiro suporte para as placas Intel Arc B570 e B580. Ainda experimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 e 9000: correção de travamentos do jogo.
+- Radeon RX 9000: correção de cores estranhas na luz e na fumaça.
+- A memória de vídeo é liberada mais cedo, para sessões longas mais fluidas.
+
+## 0.7.3.2
+
+- GeForce RTX 40: correção de quadrados pretos na imagem.
+- Correção das travadinhas que vieram com o VODKA 0.7.3.
+- GeForce GTX 9 e 10: correção da luz errada em volta das lâmpadas.
+
+## 0.7.3.1
+
+- O jogo escolhe configurações adequadas à sua placa de vídeo.
+- DLSS, FSR e XeSS são baixados para você se a sua placa puder usá-los.

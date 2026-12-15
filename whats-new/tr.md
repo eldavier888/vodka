@@ -1,0 +1,27 @@
+# Yenilikler
+
+## 0.7.3.5
+
+- Kalabalık sokaklarda daha akıcı sürüş: oyun artık aynı işi iki kez yapmıyor.
+- İşlemciye daha az yük biner; bu, eski ve yavaş bilgisayarlara yardımcı olur.
+
+## 0.7.3.4
+
+- Intel Arc B570 ve B580 kartları için ilk destek. Henüz deneysel.
+
+## 0.7.3.3
+
+- Radeon RX 7000 ve 9000: oyunun donması için düzeltme.
+- Radeon RX 9000: ışık ve dumandaki garip renkler için düzeltme.
+- Ekran kartı belleği daha erken boşaltılır, uzun oturumlar daha akıcı olur.
+
+## 0.7.3.2
+
+- GeForce RTX 40: görüntüdeki siyah kareler için düzeltme.
+- VODKA 0.7.3 ile gelen takılmalar için düzeltme.
+- GeForce GTX 9 ve 10: lambaların çevresindeki yanlış ışık için düzeltme.
+
+## 0.7.3.1
+
+- Oyun, ekran kartınıza uygun ayarları kendisi seçer.
+- Kartınız destekliyorsa DLSS, FSR ve XeSS sizin için indirilir.

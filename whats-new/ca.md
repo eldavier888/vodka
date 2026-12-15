@@ -1,0 +1,27 @@
+# Novetats
+
+## 0.7.3.5
+
+- Conducció més fluida als carrers concorreguts: el joc ja no fa la mateixa feina dues vegades.
+- Menys feina per al processador, cosa que ajuda els PC antics o més lents.
+
+## 0.7.3.4
+
+- Primera compatibilitat amb les targetes Intel Arc B570 i B580. Encara experimental.
+
+## 0.7.3.3
+
+- Radeon RX 7000 i 9000: es corregeixen bloquejos del joc.
+- Radeon RX 9000: es corregeixen colors estranys a la llum i al fum.
+- La memòria de vídeo s'allibera abans, per a sessions llargues més fluides.
+
+## 0.7.3.2
+
+- GeForce RTX 40: es corregeixen els quadrats negres a la imatge.
+- Es corregeixen les estrebades que van arribar amb VODKA 0.7.3.
+- GeForce GTX 9 i 10: es corregeix la llum incorrecta al voltant dels llums.
+
+## 0.7.3.1
+
+- El joc tria una configuració adequada per a la teva targeta gràfica.
+- DLSS, FSR i XeSS es baixen per a tu si la teva targeta els pot fer servir.
