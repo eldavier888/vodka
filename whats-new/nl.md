@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.8
+
+- Als het spel stopt omdat een van zijn bestanden beschadigd of onvolledig is, zegt het logboek nu welk bestand je opnieuw moet kopiëren.
+
 ## 0.7.3.7
 
 - Vallende regen is weer te zien waar die ontbrak.

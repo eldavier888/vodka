@@ -665,12 +665,64 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         unsafe { std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags)) };
         report_tls(array, index, &mut line);
     }
+    if code == EXCEPTION_BREAKPOINT && let Some(said) = past_archive_end(at, context) {
+        line(said);
+    }
     if to_file {
         let said = title_output();
         text.push_str(&said);
         let _ = stderr.write_all(said.as_bytes());
         append_to_log(&text);
     }
+}
+
+/// Names the title's archive file objects in a crash line. Set by the
+/// DirectStorage module, which opens them (it lives in a crate above this one).
+static ARCHIVE_NAMES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Lets a crash line name an archive by the title's file object: `namer`
+/// gets the object's address and gives the archive's file name. It runs in
+/// the crash handler, so it must not wait for a lock.
+pub fn name_archives_with(namer: fn(usize) -> Option<String>) {
+    ARCHIVE_NAMES.store(namer as usize, std::sync::atomic::Ordering::Release);
+}
+
+/// Where the title (build 1.0.2.1) stops with `int3` when a read it is about
+/// to queue ends past the archive file's end: `rdi` = the read's offset (`r13`)
+/// plus its first chunk (at most 128 MiB), checked against the file size the
+/// title got from Windows when it opened the file (`[r15 + 8]`); `[r15]` is
+/// our DirectStorage file object. The archive's table of contents points
+/// beyond the file on disk: the copy is damaged or incomplete (upstream
+/// #2825, #2877; the same values on every emulator and card).
+const PAST_ARCHIVE_END: usize = 0x4ffd8b8;
+
+fn past_archive_end(at: usize, context: &CONTEXT) -> Option<String> {
+    let (module, offset) = module_and_offset(at)?;
+    if !module.starts_with("larp-image") || offset != PAST_ARCHIVE_END {
+        return None;
+    }
+    let file = context.R15 as usize;
+    let size = u64::from_le_bytes(diagnostic_bytes(file.checked_add(8)?)?);
+    let object = usize::from_le_bytes(diagnostic_bytes(file)?);
+    let namer = ARCHIVE_NAMES.load(std::sync::atomic::Ordering::Acquire);
+    let name = (namer != 0).then(|| {
+        // SAFETY: only `name_archives_with` stores here, a `fn(usize) -> Option<String>`.
+        let namer: fn(usize) -> Option<String> = unsafe { std::mem::transmute(namer) };
+        namer(object)
+    });
+    past_archive_end_line(name.flatten().as_deref(), context.R13, context.Rdi, size)
+}
+
+fn past_archive_end_line(name: Option<&str>, offset: u64, end: u64, size: u64) -> Option<String> {
+    if end <= size || offset >= end {
+        return None;
+    }
+    let name = name.unwrap_or("a game archive");
+    Some(format!(
+        "  the title stopped reading {name}: it asked for bytes {offset:#x} to {end:#x}, and the file is only \
+         {size} bytes ({size:#x}) long. This game file is damaged or incomplete: copy it again from a good \
+         copy of the game (compare its size)."
+    ))
 }
 
 /// Return addresses of the faulting thread's frames, from the faulting
@@ -749,6 +801,11 @@ pub fn locate(address: usize) -> String {
 }
 
 fn module_of(address: usize) -> Option<String> {
+    module_and_offset(address).map(|(name, offset)| format!("{name}+{offset:#x}"))
+}
+
+/// The file name of the module containing `address`, and the offset into it.
+fn module_and_offset(address: usize) -> Option<(String, usize)> {
     let mut module: HMODULE = std::ptr::null_mut();
     // SAFETY: looks up the module containing `address`; no reference taken.
     let found = unsafe {
@@ -766,7 +823,7 @@ fn module_of(address: usize) -> Option<String> {
     let len = unsafe { GetModuleFileNameW(module, path.as_mut_ptr(), path.len() as u32) };
     let path = String::from_utf16_lossy(&path[..len as usize]);
     let name = path.rsplit('\\').next().unwrap_or(&path);
-    Some(format!("{name}+{:#x}", address - module as usize))
+    Some((name.to_owned(), address - module as usize))
 }
 
 /// What is at `address`, for an access violation there: nothing, memory
@@ -1178,6 +1235,16 @@ mod report_tests {
         }
         let message = [b'x'; 1025];
         assert!(diagnostic_string(message.as_ptr() as usize).is_none());
+    }
+
+    #[test]
+    fn a_read_past_an_archive_end_names_the_file_and_both_sizes() {
+        let said = past_archive_end_line(Some("audio.rpf"), 0x4f96d8000, 0x4f972e800, 0x4f9000000).unwrap();
+        assert!(said.contains("audio.rpf") && said.contains("0x4f972e800") && said.contains("0x4f9000000"), "{said}");
+        assert!(past_archive_end_line(None, 0x10, 0x20, 0x8).unwrap().contains("a game archive"));
+        // Within the file, or nonsense registers: not this cause.
+        assert_eq!(past_archive_end_line(None, 0x10, 0x20, 0x20), None);
+        assert_eq!(past_archive_end_line(None, 0x30, 0x20, 0x8), None);
     }
 
     #[test]

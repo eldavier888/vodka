@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.8
+
+- Quando il gioco si ferma perché uno dei suoi file è danneggiato o incompleto, il registro ora indica quale file copiare di nuovo.
+
 ## 0.7.3.7
 
 - La pioggia che cade torna a vedersi dove mancava.

@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.8
+
+- Quan el joc s'atura perquè un dels seus fitxers està malmès o incomplet, el registre ara diu quin fitxer cal tornar a copiar.
+
 ## 0.7.3.7
 
 - La pluja que cau torna a veure's on faltava.

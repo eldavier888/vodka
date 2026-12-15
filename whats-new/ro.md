@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.8
+
+- Când jocul se oprește pentru că unul dintre fișierele lui este deteriorat sau incomplet, jurnalul spune acum ce fișier trebuie copiat din nou.
+
 ## 0.7.3.7
 
 - Ploaia care cade se vede din nou acolo unde lipsea.

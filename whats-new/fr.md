@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.8
+
+- Quand le jeu s'arrête parce qu'un de ses fichiers est abîmé ou incomplet, le journal indique maintenant quel fichier copier de nouveau.
+
 ## 0.7.3.7
 
 - La pluie qui tombe s'affiche de nouveau là où elle manquait.

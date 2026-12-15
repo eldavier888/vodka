@@ -160,7 +160,29 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
     let file = unsafe { std::fs::File::from_raw_handle(handle) };
     let id = store::FileId::of(&name, &file);
     let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File::new(file, id));
+    remember_archive(file as usize, basename(&name));
     put(out, file)
+}
+
+/// The archives opened, by the address of their file object, for a crash
+/// line that names the one the title read past the end of
+/// (`larp_loader::name_archives_with`). A few dozen entries; an
+/// address used again takes the new archive's name.
+static ARCHIVES: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
+
+fn remember_archive(object: usize, name: &str) {
+    static NAMER: std::sync::Once = std::sync::Once::new();
+    NAMER.call_once(|| larp_loader::name_archives_with(archive_named));
+    let mut archives = ARCHIVES.lock().unwrap_or_else(|e| e.into_inner());
+    archives.retain(|(at, _)| *at != object);
+    archives.push((object, name.to_owned()));
+}
+
+/// Never waits: it runs in the crash handler, maybe on a thread holding
+/// the lock.
+fn archive_named(object: usize) -> Option<String> {
+    let archives = ARCHIVES.try_lock().ok()?;
+    archives.iter().find(|(at, _)| *at == object).map(|(_, name)| name.clone())
 }
 
 /// `(capacity, name, iid, out)`.

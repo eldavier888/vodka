@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.8
+
+- Quando o jogo para porque um dos seus ficheiros está danificado ou incompleto, o registo indica agora que ficheiro copiar de novo.
+
 ## 0.7.3.7
 
 - A chuva a cair volta a aparecer onde faltava.

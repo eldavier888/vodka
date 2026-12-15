@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.8
+
+- Cando o xogo se detén porque un dos seus ficheiros está danado ou incompleto, o rexistro agora di que ficheiro hai que copiar de novo.
+
 ## 0.7.3.7
 
 - A choiva que cae volve verse onde faltaba.

@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.8
+
+- Cuando el juego se detiene porque uno de sus archivos está dañado o incompleto, el registro ahora dice qué archivo volver a copiar.
+
 ## 0.7.3.7
 
 - La lluvia que cae vuelve a verse donde faltaba.

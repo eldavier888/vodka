@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.8
+
+- Gdy gra zatrzymuje się, bo jeden z jej plików jest uszkodzony lub niepełny, dziennik podaje teraz, który plik skopiować ponownie.
+
 ## 0.7.3.7
 
 - Padający deszcz znów widać tam, gdzie go brakowało.

@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.8
+
+- When the game stops because one of its files is damaged or incomplete, the log now says which file to copy again.
+
 ## 0.7.3.7
 
 - Falling rain shows again where it was missing.
