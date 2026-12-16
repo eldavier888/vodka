@@ -177,14 +177,44 @@ impl Marks {
     }
 }
 
+/// `LARP_SKIP_CLWB` (off by default; `1`/`on`/`true` turns it on, experimental, from
+/// PKMNPlatin/vodka-amd 6819f5fa + e22e2040): the title's console cache write-back loops
+/// (`clwb` over each line of a range: `xmem_cache_writeback_range` and the video player's
+/// `tex_bink_writeback_frame_planes`) are not run. On a PC the caches are coherent with
+/// the other cores and with the card's reads of host memory, so those loops only spend
+/// CPU time and push hot lines out to DRAM just before they are read again. A full memory
+/// fence stands in for the loop's own ordering (it keeps the title's non-temporal stores
+/// before what follows). Read once; logs one line when on.
+pub(crate) fn skip_clwb() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = skip_clwb_from(std::env::var("LARP_SKIP_CLWB").ok().as_deref());
+        if on {
+            tracing::info!("the title's cache write-back loops are skipped (LARP_SKIP_CLWB, experimental)");
+        }
+        on
+    })
+}
+
+/// `LARP_SKIP_CLWB`'s value: on only for `1`/`on`/`true`.
+fn skip_clwb_from(raw: Option<&str>) -> bool {
+    raw.map(str::trim)
+        .is_some_and(|s| s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true"))
+}
+
+/// `xmem_cache_writeback_range`'s first instruction (`lea rax, [rdx+rcx-1]`): the build
+/// whose function [`written_back`] may stand in for with [`skip_clwb`] (its result, the
+/// range's last byte, is what that instruction puts in `rax`).
+const WRITEBACK_LEA: [u8; 5] = [0x48, 0x8D, 0x44, 0x0A, 0xFF];
+
 /// In place of `xmem_cache_writeback_range(address, len)`: the range is
 /// final; a range from the current base of a heap the job writes back is
 /// the job's (no other writer starts there), and its end is that heap's
-/// mark. Then the function.
+/// mark. Then the function, or with [`skip_clwb`] its result alone.
 extern "system" fn written_back(address: usize, len: usize) -> u64 {
-    // SAFETY: the function as it was.
-    let original: extern "system" fn(usize, usize) -> u64 = unsafe { original(WRITEBACK) };
     if !heapfeed::on() {
+        // SAFETY: the function as it was.
+        let original: extern "system" fn(usize, usize) -> u64 = unsafe { original(WRITEBACK) };
         return original(address, len);
     }
     if let Some((t, image)) = TABLE.get() {
@@ -199,7 +229,13 @@ extern "system" fn written_back(address: usize, len: usize) -> u64 {
                 MARKS.job_wrote(i, base, address + len);
             }
         }
+        if skip_clwb() && t.writeback.entry == WRITEBACK_LEA {
+            fence(Ordering::SeqCst);
+            return address.wrapping_add(len).wrapping_sub(1) as u64;
+        }
     }
+    // SAFETY: the function as it was.
+    let original: extern "system" fn(usize, usize) -> u64 = unsafe { original(WRITEBACK) };
     original(address, len)
 }
 
@@ -1612,6 +1648,23 @@ pub fn heap_events(blake3_hex: &str, base: usize) {
 #[cfg(test)]
 mod tests {
     use super::{push_card_range, CARD_RANGES};
+
+    #[test]
+    fn skip_clwb_is_off_unless_asked() {
+        let f = super::skip_clwb_from;
+        assert!(!f(None));
+        for off in ["0", "off", "false", "", "2"] {
+            assert!(!f(Some(off)), "{off}");
+        }
+        for on in ["1", " 1 ", "on", "TRUE"] {
+            assert!(f(Some(on)), "{on}");
+        }
+        // The known build's entry: the switch has something to stand in for there.
+        let h = larp_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
+            .and_then(|h| h.heap_events)
+            .expect("the build's heap events");
+        assert_eq!(h.writeback.entry, super::WRITEBACK_LEA);
+    }
 
     const INPUTS: [(usize, usize); 5] = [
         (0x1000, 0x100),

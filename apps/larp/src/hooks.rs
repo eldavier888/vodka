@@ -3004,6 +3004,12 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
 /// fields are (`larp_game::hooks::VideoPlanes`).
 static WRITEBACK: AtomicUsize = AtomicUsize::new(0);
 static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
+/// Whether the placed `tex_bink_writeback_frame_planes` is the build's known
+/// `clwb` loop ([`VIDEO_WRITEBACK_ENTRY`]), which `LARP_SKIP_CLWB` may skip.
+static VIDEO_IS_CLWB: AtomicBool = AtomicBool::new(false);
+/// `tex_bink_writeback_frame_planes`' first instructions in the build whose
+/// function is only the planes' `clwb` loops (push rsi, rdi, rbx; sub rsp, 20h).
+const VIDEO_WRITEBACK_ENTRY: [u8; 7] = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20];
 
 /// In place of `tex_bink_writeback_frame_planes(player)`: the function
 /// itself (it only writes cache lines back), then, as it decides, the
@@ -3011,13 +3017,21 @@ static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 /// (`larp_gpu::texevents::video_written`) with their window-A pointers,
 /// or why it did nothing. Wrapped: one argument in rcx, nothing read above
 /// its return address; the other argument registers are passed on as they
-/// come and `rax` is passed back.
+/// come and `rax` is passed back. With `LARP_SKIP_CLWB`
+/// ([`crate::heap_events::skip_clwb`]) the function is not run, a fence in its
+/// place, and 0 is passed back (its one caller, `tex_bink_decode_frame`, does
+/// not read it: PKMNPlatin e22e2040).
 extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u64 {
     use larp_hle::texevents::VideoSkip;
-    // SAFETY: the function as it was.
-    let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
-        unsafe { std::mem::transmute(WRITEBACK.load(Ordering::Acquire)) };
-    let result = original(player, b, c, d);
+    let result = if VIDEO_IS_CLWB.load(Ordering::Relaxed) && crate::heap_events::skip_clwb() {
+        std::sync::atomic::fence(Ordering::SeqCst);
+        0
+    } else {
+        // SAFETY: the function as it was.
+        let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
+            unsafe { std::mem::transmute(WRITEBACK.load(Ordering::Acquire)) };
+        original(player, b, c, d)
+    };
     let field = |i: usize| VIDEO_FIELDS[i].load(Ordering::Relaxed);
     let [no_textures_at, state_at, playing, set_at, sets_at, set_stride, plane_stride, sets, planes] =
         std::array::from_fn(field);
@@ -3091,6 +3105,7 @@ pub fn video_planes(blake3_hex: &str, base: usize) {
         slot.store(value, Ordering::Relaxed);
     }
     let f = &v.writeback;
+    VIDEO_IS_CLWB.store(f.entry == VIDEO_WRITEBACK_ENTRY, Ordering::Relaxed);
     // SAFETY: the table is for this exact image (its hash), mapped at
     // `base`, and no title code runs yet.
     match unsafe {

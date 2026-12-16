@@ -65,6 +65,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_DATA_DIR",
     // The audio decoder's vector kernels (LARP_XMA_SIMD=0: scalar).
     "LARP_XMA_SIMD",
+    // Skip the title's clwb write-back loops (PKMNPlatin 6819f5fa/e22e2040; CPU only).
+    "LARP_SKIP_CLWB",
     "LARP_UPLOAD_ARENA_SHARED",
     "LARP_UPLOAD_ARENA_AHEAD",
     "LARP_HEAP_GROW_ONE",
