@@ -343,6 +343,12 @@ pub(crate) struct Pressure {
     bounces: u32,
     /// Frames since the last lowering (saturating).
     since_lower: u32,
+    /// The highest level refusals raised to (lowered with the level). Only
+    /// these levels are held by a full pool: levels 3 and 4 raised by the
+    /// card past its budget alone thin the nearest textures, and a full
+    /// pool is the title's normal state, so holding them there left those
+    /// textures blurred for the rest of the session (#2503, #2654).
+    refused_level: u32,
 }
 
 /// One frame's figures for [`Pressure::step`].
@@ -374,7 +380,7 @@ impl Default for Pressure {
 
 impl Pressure {
     /// At level 0, with no lowering behind it.
-    const NEW: Pressure = Pressure { level: 0, hot: 0, calm: 0, bounces: 0, since_lower: u32::MAX };
+    const NEW: Pressure = Pressure { level: 0, hot: 0, calm: 0, bounces: 0, since_lower: u32::MAX, refused_level: 0 };
 
     /// Gives the nearest textures back once, as the player asks for them: a
     /// full pool would otherwise hold the level the card raised. Refusals
@@ -402,12 +408,16 @@ impl Pressure {
                     self.bounces = (self.bounces + 1).min(MOST_BOUNCES);
                 }
                 self.level += 1;
+                if s.refused > 0 {
+                    self.refused_level = self.level;
+                }
                 return Some(self.level);
             }
             return None;
         }
         self.hot = 0;
-        if s.pool_milli >= 900 || self.level == floor {
+        let full_holds = s.pool_milli >= 900 && self.level <= self.refused_level.max(CARD_OVER_MOST);
+        if full_holds || self.level == floor {
             self.calm = 0;
             return None;
         }
@@ -415,6 +425,7 @@ impl Pressure {
         if self.level > 0 && self.calm >= LOWER_FRAMES << self.bounces {
             self.calm = 0;
             self.level -= 1;
+            self.refused_level = self.refused_level.min(self.level);
             self.since_lower = 0;
             if self.level == 0 {
                 self.bounces = self.bounces.saturating_sub(1);
@@ -1173,6 +1184,19 @@ mod tests {
         assert_eq!(p.keep_near(), Some(CARD_OVER_MOST));
         assert!(run(&mut p, full, 10_000).is_empty());
         assert_eq!(p.keep_near(), None);
+    }
+
+    #[test]
+    fn card_only_near_band_thinning_unwinds_with_a_full_pool() {
+        // #2503: a scope zoom pushes the card past its budget; afterwards the
+        // title's pool stays full but takes what it asks for.
+        let mut p = Pressure::default();
+        let over = Sample { card_floor: MOST_PRESSURE, ..CALM };
+        assert_eq!(run(&mut p, over, RAISE_FRAMES * MOST_PRESSURE), [1, 2, 3, 4]);
+        let full_margin = Sample { pool_milli: 990, card_floor: CARD_OVER_MOST, ..CALM };
+        assert_eq!(run(&mut p, full_margin, LOWER_FRAMES * 8), [3, 2]);
+        assert!(run(&mut p, Sample { pool_milli: 990, ..CALM }, 10_000).is_empty());
+        assert_eq!(p.level, CARD_OVER_MOST);
     }
 
     #[test]
