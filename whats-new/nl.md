@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.4
+
+- Minder kleine schokjes wanneer het spel gegevens op de videokaart verplaatst. Experimenteel.
+
 ## 0.7.6.3
 
 - Minder korte haperingen in drukke scènes. Experimenteel.

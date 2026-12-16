@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.6.4
+
+- Menys estrebades petites quan el joc mou dades a la targeta gràfica. Experimental.
+
 ## 0.7.6.3
 
 - Menys aturades curtes en escenes carregades. Experimental.

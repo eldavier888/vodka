@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.4
+
+- Weniger kleine Ruckler, wenn das Spiel Daten auf der Grafikkarte verschiebt. Experimentell.
+
 ## 0.7.6.3
 
 - Weniger kurze Hänger in vollen Szenen. Experimentell.

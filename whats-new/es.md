@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.6.4
+
+- Menos tirones pequeños cuando el juego mueve datos en la tarjeta gráfica. Experimental.
+
 ## 0.7.6.3
 
 - Menos parones cortos en escenas cargadas. Experimental.

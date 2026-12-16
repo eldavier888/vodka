@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.4
+
+- Mniej drobnych przycięć, gdy gra przenosi dane na karcie graficznej. Eksperymentalne.
+
 ## 0.7.6.3
 
 - Mniej krótkich zacięć w zatłoczonych scenach. Eksperymentalne.

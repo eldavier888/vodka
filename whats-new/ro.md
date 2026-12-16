@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.4
+
+- Mai puține mici sacadări când jocul mută date pe placa video. Experimental.
+
 ## 0.7.6.3
 
 - Mai puține opriri scurte în scenele aglomerate. Experimental.

@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.6.4
+
+- Meno piccoli scatti quando il gioco sposta dati sulla scheda video. Sperimentale.
+
 ## 0.7.6.3
 
 - Meno brevi blocchi nelle scene affollate. Sperimentale.

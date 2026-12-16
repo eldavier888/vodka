@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.4
+
+- Fewer small hitches when the game moves data around on the graphics card. Experimental.
+
 ## 0.7.6.3
 
 - Fewer short stalls in busy scenes. Experimental.

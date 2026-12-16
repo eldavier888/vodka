@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.4
+
+- Menos pequenos engasgos quando o jogo move dados na placa de vídeo. Experimental.
+
 ## 0.7.6.3
 
 - Menos travadas curtas em cenas movimentadas. Experimental.

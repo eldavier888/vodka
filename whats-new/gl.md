@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.4
+
+- Menos tiróns pequenos cando o xogo move datos na tarxeta gráfica. Experimental.
+
 ## 0.7.6.3
 
 - Menos paradas curtas en escenas cargadas. Experimental.

@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.4
+
+- Oyun ekran kartında veri taşırken daha az küçük takılma. Deneysel.
+
 ## 0.7.6.3
 
 - Kalabalık sahnelerde daha az kısa takılma. Deneysel.

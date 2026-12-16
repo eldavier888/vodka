@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.4
+
+- Moins de petites saccades quand le jeu déplace des données sur la carte graphique. Expérimental.
+
 ## 0.7.6.3
 
 - Moins de petits blocages dans les scènes chargées. Expérimental.
