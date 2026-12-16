@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.16
+
+- Processadores com núcleos rápidos e lentos: o som roda nos rápidos, para menos estalos. Experimental.
+
 ## 0.7.3.15
 
 - Teclado: a buzina também funciona nas cenas de carro roteirizadas.

@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.16
+
+- Procesadores con núcleos rápidos y lentos: el sonido va en los rápidos, para que cruja menos. Experimental.
+
 ## 0.7.3.15
 
 - Teclado: el claxon también funciona en las escenas de coche guionizadas.

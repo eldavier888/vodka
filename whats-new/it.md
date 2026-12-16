@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.16
+
+- Processori con core veloci e lenti: l'audio gira su quelli veloci, per meno crepitii. Sperimentale.
+
 ## 0.7.3.15
 
 - Tastiera: il clacson funziona anche nelle scene d'auto guidate dalla storia.

@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.16
+
+- Prozessoren mit schnellen und langsamen Kernen: Der Ton läuft auf den schnellen, für weniger Knacken. Experimentell.
+
 ## 0.7.3.15
 
 - Tastatur: Die Hupe funktioniert auch in geskripteten Autoszenen.

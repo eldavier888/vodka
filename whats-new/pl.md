@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.16
+
+- Procesory z szybkimi i wolnymi rdzeniami: dźwięk działa na szybkich, by mniej trzeszczał. Eksperymentalne.
+
 ## 0.7.3.15
 
 - Klawiatura: klakson działa też w oskryptowanych scenach w samochodzie.

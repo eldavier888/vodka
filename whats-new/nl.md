@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.16
+
+- Processors met snelle en trage kernen: het geluid draait op de snelle, voor minder gekraak. Experimenteel.
+
 ## 0.7.3.15
 
 - Toetsenbord: de claxon werkt ook in vaste autoscènes uit het verhaal.

@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.16
+
+- Processeurs avec des cœurs rapides et lents : le son tourne sur les rapides, pour moins de grésillements. Expérimental.
+
 ## 0.7.3.15
 
 - Clavier : le klaxon marche aussi pendant les scènes de voiture scénarisées.

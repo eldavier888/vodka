@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.16
+
+- Processors with fast and slow cores: the sound runs on the fast ones, for fewer crackles. Experimental.
+
 ## 0.7.3.15
 
 - Keyboard: the horn also works in scripted car scenes.

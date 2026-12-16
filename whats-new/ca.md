@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.16
+
+- Processadors amb nuclis ràpids i lents: el so va pels ràpids, perquè cruixi menys. Experimental.
+
 ## 0.7.3.15
 
 - Teclat: el clàxon també funciona a les escenes de cotxe guionitzades.

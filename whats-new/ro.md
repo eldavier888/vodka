@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.16
+
+- Procesoare cu nuclee rapide și lente: sunetul rulează pe cele rapide, pentru mai puține pârâituri. Experimental.
+
 ## 0.7.3.15
 
 - Tastatură: claxonul merge și în scenele cu mașina din poveste.

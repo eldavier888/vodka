@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.16
+
+- Procesadores con núcleos rápidos e lentos: o son vai nos rápidos, para que renxa menos. Experimental.
+
 ## 0.7.3.15
 
 - Teclado: a bucina tamén funciona nas escenas de coche guionizadas.

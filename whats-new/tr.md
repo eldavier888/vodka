@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.16
+
+- Hızlı ve yavaş çekirdekli işlemciler: ses hızlı çekirdeklerde çalışıyor, daha az cızırtı için. Deneysel.
+
 ## 0.7.3.15
 
 - Klavye: korna, senaryolu araba sahnelerinde de çalışıyor.
