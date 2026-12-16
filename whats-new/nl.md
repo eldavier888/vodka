@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.3
+
+- Minder korte haperingen in drukke scènes. Experimenteel.
+
 ## 0.7.6.2
 
 - Een vangnet tegen één oorzaak van crashes bij het betreden van de wereld: het spel zet het probleem in het logboek en gaat door in plaats van te sluiten. Experimenteel.

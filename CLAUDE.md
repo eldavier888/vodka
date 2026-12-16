@@ -91,6 +91,9 @@ the title is not named in this repository (AGENTS.md).
   recompdev/tequila 42e15181): a command list of another type than its queue's is left out of
   `ExecuteCommandLists` with a logged, counted error instead of removing the device (0x887A0001, seen
   there with async compute on, our default). `crate::optimization()` in lib.rs is its default-on switch.
+- crates/larp-gpu/src/list/thin.rs `BACKS_MOST` = 128 a type (0.7.6.3, from null-pointer-it/vodka-gtx10
+  f95e68bb): v0.7.2 cut it to 48; busy frames then dropped ~60 back lists a frame and made new ones, each
+  `CreateCommandList1` holding the device lock the translators wait on.
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`

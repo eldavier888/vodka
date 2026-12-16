@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.6.3
+
+- Menos parones cortos en escenas cargadas. Experimental.
+
 ## 0.7.6.2
 
 - Una red de seguridad contra una causa de cierre al entrar en el mundo: el juego anota el problema en su registro y sigue en vez de cerrarse. Experimental.

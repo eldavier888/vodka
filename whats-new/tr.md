@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.3
+
+- Kalabalık sahnelerde daha az kısa takılma. Deneysel.
+
 ## 0.7.6.2
 
 - Dünyaya girerken çökmenin bir nedenine karşı güvenlik ağı: oyun sorunu günlüğe yazar ve kapanmak yerine devam eder. Deneysel.

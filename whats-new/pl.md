@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.3
+
+- Mniej krótkich zacięć w zatłoczonych scenach. Eksperymentalne.
+
 ## 0.7.6.2
 
 - Zabezpieczenie przed jedną z przyczyn awarii przy wejściu do świata: gra zapisuje problem w dzienniku i działa dalej zamiast się zamknąć. Eksperymentalne.

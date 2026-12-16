@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.3
+
+- Fewer short stalls in busy scenes. Experimental.
+
 ## 0.7.6.2
 
 - A safety net against one cause of crashes when entering the world: the game notes the problem in its log and keeps going instead of closing. Experimental.

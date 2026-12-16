@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.6.3
+
+- Menys aturades curtes en escenes carregades. Experimental.
+
 ## 0.7.6.2
 
 - Una xarxa de seguretat contra una causa de tancament en entrar al món: el joc anota el problema al registre i continua en lloc de tancar-se. Experimental.

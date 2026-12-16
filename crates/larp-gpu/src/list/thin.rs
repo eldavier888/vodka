@@ -524,9 +524,10 @@ fn trace_us() -> u64 {
 
 
 /// Maximum cached back-lists per host list type (`[0]` direct, `[1]` compute):
-/// `BACKS_MOST * 2 <= 96` total (NOT Whiskey's 512) so idle lists never hoard
-/// `Pool::Bind` / allocator VRAM.
-const BACKS_MOST: usize = 48;
+/// 256 in all, as before 0.7.2. GTX 10 build: at 48 a type, a busy frame dropped
+/// ~60 back lists a frame and made new ones, each `CreateCommandList1` holding
+/// the device lock the translators wait on (CPU and GPU both left idle).
+const BACKS_MOST: usize = 128;
 
 /// Lists of ours no recording uses, split by host command list type:
 /// `[0]` direct, `[1]` compute (`kind == 2`).
@@ -2607,10 +2608,8 @@ mod upload_tests {
     }
 
     #[test]
-    fn backs_cache_is_tightly_bounded_well_below_whiskey() {
-        // Direct + compute back-list cache stays <= 96 total (NOT Whiskey's 512)
-        // so idle back-lists cannot hoard Bind/upload VRAM.
-        assert!(super::BACKS_MOST <= 48);
-        assert!(super::BACKS_MOST * 2 <= 96);
+    fn backs_cache_is_bounded_below_whiskey() {
+        // Direct + compute back-list cache stays at 0.7.1's 256 total (NOT Whiskey's 512).
+        assert!(super::BACKS_MOST * 2 <= 256);
     }
 }

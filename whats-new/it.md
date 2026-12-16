@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.6.3
+
+- Meno brevi blocchi nelle scene affollate. Sperimentale.
+
 ## 0.7.6.2
 
 - Una rete di sicurezza contro una causa di crash all'ingresso nel mondo: il gioco annota il problema nel registro e continua invece di chiudersi. Sperimentale.

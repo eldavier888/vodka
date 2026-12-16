@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.3
+
+- Menos paradas curtas en escenas cargadas. Experimental.
+
 ## 0.7.6.2
 
 - Unha rede de seguridade contra unha causa de peche ao entrar no mundo: o xogo anota o problema no rexistro e segue en vez de pecharse. Experimental.

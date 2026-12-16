@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.3
+
+- Menos travadas curtas em cenas movimentadas. Experimental.
+
 ## 0.7.6.2
 
 - Uma rede de segurança contra uma causa de travamento ao entrar no mundo: o jogo registra o problema no log e continua em vez de fechar. Experimental.

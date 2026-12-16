@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.3
+
+- Moins de petits blocages dans les scènes chargées. Expérimental.
+
 ## 0.7.6.2
 
 - Un filet de sécurité contre une cause de plantage à l'entrée dans le monde : le jeu note le problème dans son journal et continue au lieu de se fermer. Expérimental.

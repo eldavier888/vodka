@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.3
+
+- Weniger kurze Hänger in vollen Szenen. Experimentell.
+
 ## 0.7.6.2
 
 - Ein Sicherheitsnetz gegen eine Absturzursache beim Betreten der Welt: Das Spiel schreibt das Problem ins Protokoll und läuft weiter, statt sich zu schließen. Experimentell.

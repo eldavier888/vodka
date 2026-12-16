@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.3
+
+- Mai puține opriri scurte în scenele aglomerate. Experimental.
+
 ## 0.7.6.2
 
 - O plasă de siguranță împotriva unei cauze de închidere la intrarea în lume: jocul notează problema în jurnal și continuă în loc să se închidă. Experimental.
