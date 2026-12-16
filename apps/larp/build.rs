@@ -47,7 +47,7 @@ fn main() {
     // inside the executable, separate from the versioned replacement set.
     let mirror = Path::new("../../shaders/mirror_current.hlsl");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("mirror_current.dxil");
-    compile(&dxc(), mirror, &out, "ps_6_0", "-O3").unwrap_or_else(|e| panic!("{e}"));
+    compile(&dxc(), mirror, &out, "ps_6_0", "-O3", None).unwrap_or_else(|e| panic!("{e}"));
     build_id();
     runtimes();
 }

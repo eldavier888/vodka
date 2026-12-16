@@ -2382,9 +2382,9 @@ mod chunk_tests {
         ]);
         assert_eq!(recording.handed.load(Acquire), 1);
         graphics_view(this, 6, u64::MAX);
-        locked_front(this).close();
+        super::front(this).close();
         topology(this, 0);
-        assert!(locked_front(this).words.is_empty());
+        assert!(super::front(this).words.is_empty());
 
         let inner = held(&recording.inner);
         assert_eq!(inner.chunks.len(), 2);
