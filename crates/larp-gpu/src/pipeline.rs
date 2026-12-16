@@ -1344,6 +1344,9 @@ pub(crate) mod host;
 pub(crate) mod samplers;
 mod make;
 mod manifest;
+pub(crate) mod mirror;
+
+pub use mirror::install_mirror_resolve;
 
 /// For the hitch line (`LARP_HITCH_MS`): pipelines made on a title thread
 /// that waited for them, and host pipelines made at all, since the start.
