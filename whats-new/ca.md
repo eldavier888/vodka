@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.14
+
+- Pantalles amples: la interfície en pantalla manté la mida correcta a cada inici, no només a la majoria.
+
 ## 0.7.3.13
 
 - Radeon i Intel Arc: es corregeixen els quadrats negres a la llum del sol. A GeForce no canvia res. Experimental.

@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.14
+
+- Schermi larghi: l'interfaccia a schermo mantiene la dimensione giusta a ogni avvio, non solo quasi sempre.
+
 ## 0.7.3.13
 
 - Radeon e Intel Arc: correzione dei quadrati neri alla luce del sole. Su GeForce non cambia nulla. Sperimentale.

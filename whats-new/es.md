@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.14
+
+- Pantallas anchas: la interfaz en pantalla mantiene su tamaño correcto en cada inicio, no solo en la mayoría.
+
 ## 0.7.3.13
 
 - Radeon e Intel Arc: se corrigen los cuadros negros a la luz del sol. En GeForce no cambia nada. Experimental.

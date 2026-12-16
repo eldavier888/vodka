@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.14
+
+- Geniş ekranlar: ekran göstergesi yalnızca çoğu zaman değil, her açılışta doğru boyutunda kalıyor.
+
 ## 0.7.3.13
 
 - Radeon ve Intel Arc: güneş ışığındaki siyah kareler için düzeltme. GeForce'ta hiçbir şey değişmiyor. Deneysel.

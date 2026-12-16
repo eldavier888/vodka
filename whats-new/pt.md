@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.14
+
+- Telas largas: a interface na tela mantém o tamanho certo em toda abertura, não só na maioria.
+
 ## 0.7.3.13
 
 - Radeon e Intel Arc: correção dos quadrados pretos sob a luz do sol. Nada muda na GeForce. Experimental.

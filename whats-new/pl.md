@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.14
+
+- Szerokie ekrany: interfejs na ekranie ma właściwy rozmiar przy każdym uruchomieniu, a nie tylko zwykle.
+
 ## 0.7.3.13
 
 - Radeon i Intel Arc: poprawka czarnych kwadratów w słońcu. Na GeForce nic się nie zmienia. Eksperymentalne.

@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.14
+
+- Brede schermen: de weergave op het scherm houdt bij elke start de juiste grootte, niet alleen meestal.
+
 ## 0.7.3.13
 
 - Radeon en Intel Arc: een oplossing voor zwarte vierkanten in het zonlicht. Op GeForce verandert er niets. Experimenteel.

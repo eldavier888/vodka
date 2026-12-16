@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.14
+
+- Wide screens: the on-screen display keeps its right size on every start, not only on most.
+
 ## 0.7.3.13
 
 - Radeon and Intel Arc: a fix for black squares in sunlight. Nothing changes on GeForce. Experimental.

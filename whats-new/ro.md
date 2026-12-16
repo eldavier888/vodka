@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.14
+
+- Ecrane late: afișajul de pe ecran își păstrează mărimea corectă la fiecare pornire, nu doar de cele mai multe ori.
+
 ## 0.7.3.13
 
 - Radeon și Intel Arc: o corecție pentru pătratele negre în lumina soarelui. Pe GeForce nu se schimbă nimic. Experimental.

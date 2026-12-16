@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.14
+
+- Écrans larges : l'affichage à l'écran garde sa bonne taille à chaque lancement, et plus seulement la plupart du temps.
+
 ## 0.7.3.13
 
 - Radeon et Intel Arc : correction des carrés noirs au soleil. Rien ne change sur GeForce. Expérimental.

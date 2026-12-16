@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.14
+
+- Breitbildschirme: Die Bildschirmanzeige hat bei jedem Start die richtige Größe, nicht nur meistens.
+
 ## 0.7.3.13
 
 - Radeon und Intel Arc: eine Korrektur für schwarze Quadrate im Sonnenlicht. Auf GeForce ändert sich nichts. Experimentell.
