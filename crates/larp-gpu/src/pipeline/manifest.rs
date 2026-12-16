@@ -106,6 +106,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_SEND_AS_PREPARED",
     "LARP_SEND_AS_PREPARED_PARTS",
     "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
+    // Copy-queue cover through cross-queue waits (Tequila c5ec663a; queue waits only).
+    "LARP_FENCE_PATHS",
     "LARP_DEFER_CLOSE",
     "VODKA_BATCH_DETILE",
     "LARP_SYNC_LOG",
