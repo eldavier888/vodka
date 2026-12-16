@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.15
+
+- Klavye: korna, senaryolu araba sahnelerinde de çalışıyor.
+
 ## 0.7.3.14
 
 - Geniş ekranlar: ekran göstergesi yalnızca çoğu zaman değil, her açılışta doğru boyutunda kalıyor.

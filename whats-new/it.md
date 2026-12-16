@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.15
+
+- Tastiera: il clacson funziona anche nelle scene d'auto guidate dalla storia.
+
 ## 0.7.3.14
 
 - Schermi larghi: l'interfaccia a schermo mantiene la dimensione giusta a ogni avvio, non solo quasi sempre.

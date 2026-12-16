@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.15
+
+- Keyboard: the horn also works in scripted car scenes.
+
 ## 0.7.3.14
 
 - Wide screens: the on-screen display keeps its right size on every start, not only on most.

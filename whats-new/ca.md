@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.15
+
+- Teclat: el clàxon també funciona a les escenes de cotxe guionitzades.
+
 ## 0.7.3.14
 
 - Pantalles amples: la interfície en pantalla manté la mida correcta a cada inici, no només a la majoria.

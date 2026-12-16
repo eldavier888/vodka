@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.15
+
+- Klawiatura: klakson działa też w oskryptowanych scenach w samochodzie.
+
 ## 0.7.3.14
 
 - Szerokie ekrany: interfejs na ekranie ma właściwy rozmiar przy każdym uruchomieniu, a nie tylko zwykle.

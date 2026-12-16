@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.15
+
+- Tastatură: claxonul merge și în scenele cu mașina din poveste.
+
 ## 0.7.3.14
 
 - Ecrane late: afișajul de pe ecran își păstrează mărimea corectă la fiecare pornire, nu doar de cele mai multe ori.

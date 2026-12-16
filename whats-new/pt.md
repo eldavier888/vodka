@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.15
+
+- Teclado: a buzina também funciona nas cenas de carro roteirizadas.
+
 ## 0.7.3.14
 
 - Telas largas: a interface na tela mantém o tamanho certo em toda abertura, não só na maioria.

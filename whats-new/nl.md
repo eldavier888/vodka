@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.15
+
+- Toetsenbord: de claxon werkt ook in vaste autoscènes uit het verhaal.
+
 ## 0.7.3.14
 
 - Brede schermen: de weergave op het scherm houdt bij elke start de juiste grootte, niet alleen meestal.

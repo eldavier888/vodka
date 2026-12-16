@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.15
+
+- Teclado: a bucina tamén funciona nas escenas de coche guionizadas.
+
 ## 0.7.3.14
 
 - Pantallas anchas: a interface en pantalla mantén o tamaño correcto en cada inicio, non só na maioría.

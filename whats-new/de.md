@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.15
+
+- Tastatur: Die Hupe funktioniert auch in geskripteten Autoszenen.
+
 ## 0.7.3.14
 
 - Breitbildschirme: Die Bildschirmanzeige hat bei jedem Start die richtige Größe, nicht nur meistens.

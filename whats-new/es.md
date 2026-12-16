@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.15
+
+- Teclado: el claxon también funciona en las escenas de coche guionizadas.
+
 ## 0.7.3.14
 
 - Pantallas anchas: la interfaz en pantalla mantiene su tamaño correcto en cada inicio, no solo en la mayoría.

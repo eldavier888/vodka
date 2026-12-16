@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.15
+
+- Clavier : le klaxon marche aussi pendant les scènes de voiture scénarisées.
+
 ## 0.7.3.14
 
 - Écrans larges : l'affichage à l'écran garde sa bonne taille à chaque lancement, et plus seulement la plupart du temps.
