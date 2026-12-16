@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.11
+
+- Toetsenbord en muis: in de sportschool reageert gewichtheffen meteen op klikken.
+
 ## 0.7.3.10
 
 - Reflecties op vloeren en ramen laten geen sporen meer achter en worden niet meer dubbel getoond.

@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.11
+
+- Teclado e mouse: na academia, levantar pesos responde aos cliques na hora.
+
 ## 0.7.3.10
 
 - Os reflexos em chãos e janelas já não deixam rasto nem aparecem duplicados.

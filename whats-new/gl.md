@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.11
+
+- Teclado e rato: no ximnasio, levantar pesas responde aos clics de inmediato.
+
 ## 0.7.3.10
 
 - Os reflexos no chan e nas fiestras xa non deixan rastro nin se ven dobres.

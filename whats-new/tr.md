@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.11
+
+- Klavye ve fare: spor salonunda ağırlık kaldırma tıklamalara hemen tepki veriyor.
+
 ## 0.7.3.10
 
 - Zeminlerdeki ve camlardaki yansımalar artık iz bırakmıyor ve çift görünmüyor.

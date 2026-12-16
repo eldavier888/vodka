@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.11
+
+- Teclado y ratón: en el gimnasio, levantar pesas responde a los clics al instante.
+
 ## 0.7.3.10
 
 - Los reflejos en suelos y ventanas ya no dejan estelas ni se ven dobles.

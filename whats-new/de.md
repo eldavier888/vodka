@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.11
+
+- Tastatur und Maus: Im Fitnessstudio reagiert das Gewichtheben sofort auf Klicks.
+
 ## 0.7.3.10
 
 - Spiegelungen auf Böden und Fenstern ziehen keine Schlieren mehr und erscheinen nicht mehr doppelt.

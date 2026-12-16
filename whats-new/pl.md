@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.11
+
+- Klawiatura i mysz: na siłowni podnoszenie ciężarów od razu reaguje na kliknięcia.
+
 ## 0.7.3.10
 
 - Odbicia na podłogach i szybach nie zostawiają już smug i nie są podwójne.

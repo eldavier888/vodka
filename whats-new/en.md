@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.11
+
+- Keyboard and mouse: at the gym, lifting weights reacts to clicks right away.
+
 ## 0.7.3.10
 
 - Reflections on floors and windows no longer leave trails or show double.

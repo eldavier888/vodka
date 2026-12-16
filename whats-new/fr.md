@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.11
+
+- Clavier et souris : à la salle de sport, soulever des poids réagit tout de suite aux clics.
+
 ## 0.7.3.10
 
 - Les reflets sur les sols et les vitres ne laissent plus de traînées et ne sont plus dédoublés.

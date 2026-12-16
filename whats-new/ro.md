@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.11
+
+- Tastatură și mouse: la sală, ridicarea greutăților răspunde imediat la clicuri.
+
 ## 0.7.3.10
 
 - Reflexiile pe podele și ferestre nu mai lasă dâre și nu mai apar dublate.

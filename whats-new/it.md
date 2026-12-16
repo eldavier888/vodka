@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.11
+
+- Tastiera e mouse: in palestra, il sollevamento pesi risponde subito ai clic.
+
 ## 0.7.3.10
 
 - I riflessi su pavimenti e finestre non lasciano più scie e non appaiono più doppi.

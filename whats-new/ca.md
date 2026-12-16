@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.11
+
+- Teclat i ratolí: al gimnàs, aixecar peses respon als clics de seguida.
+
 ## 0.7.3.10
 
 - Els reflexos a terra i a les finestres ja no deixen rastre ni es veuen dobles.
