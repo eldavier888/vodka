@@ -1,5 +1,10 @@
 # Noutăți
 
+## 0.7.6.1
+
+- Bazat pe VODKA 0.7.6: condus rapid mai fluid, cu mai puține texturi întârziate, mai puține blocări pe GeForce când apare un efect nou, setări de imagine HDR și avertismente de performanță pe ecran (F11). Alegerile proprii ale acestei versiuni rămân. Experimental.
+- Plăci cu mai puțin de 12 GB de memorie video: scalarea Auto randează acum mai clar (Calitate) și deci merge mai încet. Pentru viteza de dinainte, alege Performanță în setările de scalare.
+
 ## 0.7.5.1
 
 - Bazat pe VODKA 0.7.5: remedierile și accelerările lui, fără părțile care acolo stricau oglinzile, umbrele și sesiunile lungi. Încă experimental.

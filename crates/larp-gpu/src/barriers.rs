@@ -3388,7 +3388,7 @@ mod copy_source_layout_tests {
     }
 
     #[test]
-    fn card_copy_barriers_synchronize_source_and_slab_for_direct_and_compute_lists() {
+    fn card_copy_keeps_sync_all_on_the_source_and_scopes_the_slab() {
         let src = 0x1000usize as *mut core::ffi::c_void;
         let dst = 0x2000usize as *mut core::ffi::c_void;
         let readable = ACCESS_CONSTANT_BUFFER | ACCESS_SHADER_RESOURCE;
@@ -3419,6 +3419,8 @@ mod copy_source_layout_tests {
             let (before, n) = card_copy_barriers_before(compute, None, dst, true);
             assert_eq!(n, 1);
             assert_eq!(before[0].resource, dst);
+            assert_eq!(before[0].sync, [expected_dst_read_sync, SYNC_COPY]);
+            assert_eq!(before[0].access, [readable, ACCESS_COPY_DEST]);
 
             // After copy with shadow source: dst becomes readable and src returns to COMMON.
             let (after, n) = card_copy_barriers_after(compute, Some(src), dst);
@@ -3434,6 +3436,8 @@ mod copy_source_layout_tests {
             let (after, n) = card_copy_barriers_after(compute, None, dst);
             assert_eq!(n, 1);
             assert_eq!(after[0].resource, dst);
+            assert_eq!(after[0].sync, [SYNC_COPY, expected_dst_read_sync]);
+            assert_eq!(after[0].access, [ACCESS_COPY_DEST, readable]);
         }
     }
 }

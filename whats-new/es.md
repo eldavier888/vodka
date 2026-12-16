@@ -1,5 +1,10 @@
 # Novedades
 
+## 0.7.6.1
+
+- Basado en VODKA 0.7.6: conducción rápida más fluida con menos texturas tardías, menos congelaciones en GeForce cuando aparece un efecto nuevo, ajustes de imagen HDR y avisos de rendimiento en pantalla (F11). Se mantienen las decisiones propias de esta versión. Experimental.
+- Tarjetas con menos de 12 GB de memoria de vídeo: el escalado Auto ahora renderiza más nítido (Calidad) y por eso va más lento. Para la velocidad de antes, elige Rendimiento en los ajustes de escalado.
+
 ## 0.7.5.1
 
 - Basado en VODKA 0.7.5: sus correcciones y mejoras de velocidad, sin las partes que allí rompían espejos, sombras y sesiones largas. Aún experimental.

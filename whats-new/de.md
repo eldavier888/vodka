@@ -1,5 +1,10 @@
 # Neuigkeiten
 
+## 0.7.6.1
+
+- Basiert auf VODKA 0.7.6: flüssigeres schnelles Fahren mit weniger verspäteten Texturen, weniger Hänger auf GeForce, wenn ein neuer Effekt zum ersten Mal erscheint, HDR-Bildeinstellungen und Leistungshinweise auf dem Bildschirm (F11). Die eigenen Entscheidungen dieser Version bleiben. Experimentell.
+- Karten mit weniger als 12 GB Grafikspeicher: Die automatische Skalierung rendert jetzt schärfer (Qualität) und läuft daher langsamer. Für das alte Tempo wähle Leistung in den Skalierungseinstellungen.
+
 ## 0.7.5.1
 
 - Basiert auf VODKA 0.7.5: seine Korrekturen und Beschleunigungen, ohne die Teile, die dort Spiegel, Schatten und lange Sitzungen kaputt machten. Noch experimentell.

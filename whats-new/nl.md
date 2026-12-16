@@ -1,5 +1,10 @@
 # Wat is er nieuw
 
+## 0.7.6.1
+
+- Gebaseerd op VODKA 0.7.6: soepeler snel rijden met minder late texturen, minder haperingen op GeForce wanneer een nieuw effect voor het eerst verschijnt, HDR-beeldinstellingen en prestatiemeldingen op het scherm (F11). De eigen keuzes van deze versie blijven. Experimenteel.
+- Kaarten met minder dan 12 GB videogeheugen: automatisch opschalen rendert nu scherper (Kwaliteit) en is dus trager. Kies Prestaties in de opschaalinstellingen voor de oude snelheid.
+
 ## 0.7.5.1
 
 - Gebaseerd op VODKA 0.7.5: de oplossingen en versnellingen daarvan, zonder de delen die daar spiegels, schaduwen en lange sessies kapotmaakten. Nog experimenteel.

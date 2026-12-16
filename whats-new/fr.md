@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.7.6.1
+
+- Basé sur VODKA 0.7.6 : conduite rapide plus fluide avec moins de textures en retard, moins de blocages sur GeForce quand un nouvel effet apparaît, réglages d'image HDR et alertes de performance à l'écran (F11). Les choix propres à cette version sont gardés. Expérimental.
+- Cartes avec moins de 12 Go de mémoire vidéo : la mise à l'échelle Auto rend maintenant plus net (Qualité) et tourne donc plus lentement. Pour retrouver l'ancienne vitesse, choisissez Performance dans les réglages de mise à l'échelle.
+
 ## 0.7.5.1
 
 - Basé sur VODKA 0.7.5 : ses corrections et accélérations, sans les parties qui y cassaient les miroirs, les ombres et les longues sessions. Encore expérimental.

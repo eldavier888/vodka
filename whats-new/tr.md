@@ -1,5 +1,10 @@
 # Yenilikler
 
+## 0.7.6.1
+
+- VODKA 0.7.6 tabanlı: geç gelen dokuların azaldığı daha akıcı hızlı sürüş, yeni bir efekt ilk göründüğünde GeForce'ta daha az donma, HDR görüntü ayarları ve ekranda performans uyarıları (F11). Bu sürümün kendi tercihleri korunuyor. Deneysel.
+- 12 GB'tan az video belleği olan kartlar: Otomatik ölçekleme artık daha keskin (Kalite) çiziyor ve bu yüzden daha yavaş çalışıyor. Eski hız için ölçekleme ayarlarında Performans'ı seçin.
+
 ## 0.7.5.1
 
 - VODKA 0.7.5 tabanlı: düzeltmeleri ve hızlandırmaları, orada aynaları, gölgeleri ve uzun oturumları bozan kısımlar olmadan. Hâlâ deneysel.

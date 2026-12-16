@@ -123,10 +123,11 @@ the title is not named in this repository (AGENTS.md).
   (#6755, here only above 1920x1080: PascalVODKA measured 1/1 working at 1080p).
 - PascalVODKA (CheatoOfficial/pascalvodka) merged through 0.8.2 (e4ad4355), which had
   no code to take; check it as well as upstream before each push.
-- Merged through upstream v0.7.5 (926b76c) on branch `upstream-0.7.5`, kept off `main`
-  until played; check upstream for newer commits, and its issue tracker for regressions,
-  before merging a release made the same day (v0.7.2 drew black squares on RTX 40 cards).
-  Where this merge differs from upstream v0.7.5, on purpose:
+- Merged through upstream v0.7.6 (0f331e0) on `main` (2026-12-16, at the owner's request,
+  before any play: type-checked in the cloud only; the main before it is branch
+  `main-backup-2026-12-16`); check upstream for newer commits, and its issue tracker for
+  regressions, before merging a release made the same day (v0.7.2 drew black squares on
+  RTX 40 cards). Where this merge differs from upstream v0.7.6, on purpose:
   - list/thin.rs stays v0.7.2's (adapted to `Recorded` / `recording()` / `Mutex<Front>`);
     upstream's `ChunkCounts` and `execute_indirect_back` (its thin.rs only) are left out:
     ours replays through the list's own functions, which count draws themselves.
@@ -139,5 +140,19 @@ the title is not named in this repository (AGENTS.md).
     late-session busy loop at 90-100% CPU (#2898, #3019).
   - texevents.rs stays v0.7.3's (v0.7.4's workers block on the frame's drain under
     upload pressure); mips workers are only named, not moved to background cores.
-  - Card copy barriers: SYNC_DRAW on the destination (7e11294), SYNC_ALL on the source.
+  - Card copy barriers: SYNC_DRAW on the destination (7e11294), SYNC_ALL on the source;
+    v0.7.6's test that forbids SYNC_ALL there (bc03b22) gives way to ours.
+  - list/stream.rs: what v0.7.6's other files need from its thin.rs: `WorkerSlot` and
+    `pack_owner`/`unpack_owner` (pipeline workers' priority inheritance, 19c68e6). Its
+    streaming-pressure shedding (`LARP_THIN_STREAM_YIELD`, off by default there) lives in its
+    thin.rs scheduler, so `set_stream_topology`, `update_dstorage_pressure` (always false:
+    also no urgent DirectStorage reader boost) and `DetileQueued` do nothing here.
+  - draw.rs keeps #2469's CBV cache across `indirect_epoch` (checked again in `cached_cbv`);
+    v0.7.6's `const_raw_srv` slots are dropped at each new epoch (not checked again).
+  - pipeline/make.rs: `LARP_ASYNC_MESH` (GTX 10) is checked before v0.7.6's `wait_until_ready`.
+  - crash.rs: v0.7.6's lock-free report plus `past_archive_end` (allocates; that int3 only).
+  - logging.rs: v0.7.6's queued logger, colour codes only on a terminal (`coloured()`).
+  - descriptor/stage.rs: v0.7.6's `clear_answer` replaces our early port of #2414.
+  - Taken as upstream, though it costs speed here: Series S Auto upscaling = Quality
+    (8792e78); `default_console()` gives Series S to every card under 12 GB (GTX 9/10).
   - rt.rs: upstream's single-pass heap_structures replaces our early heap_title_filter.

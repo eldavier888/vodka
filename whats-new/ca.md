@@ -1,5 +1,10 @@
 # Novetats
 
+## 0.7.6.1
+
+- Basat en VODKA 0.7.6: conducció ràpida més fluida amb menys textures tardanes, menys bloquejos a GeForce quan apareix un efecte nou, ajustos d'imatge HDR i avisos de rendiment a la pantalla (F11). Es mantenen les decisions pròpies d'aquesta versió. Experimental.
+- Targetes amb menys de 12 GB de memòria de vídeo: l'escalat Auto ara renderitza més nítid (Qualitat) i per tant va més lent. Per a la velocitat d'abans, tria Rendiment als ajustos d'escalat.
+
 ## 0.7.5.1
 
 - Basat en VODKA 0.7.5: les seves correccions i millores de velocitat, sense les parts que hi trencaven miralls, ombres i sessions llargues. Encara experimental.

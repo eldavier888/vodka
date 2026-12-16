@@ -3198,7 +3198,10 @@ static NEWER_LIST_FUNCTIONS: Table<160> = Table(list_table(true));
 static THIN_FUNCTIONS: Table<160> = Table(thin::table(false));
 static NEWER_THIN_FUNCTIONS: Table<160> = Table(thin::table(true));
 
+mod stream;
 mod thin;
+pub use stream::{set_stream_topology, update_dstorage_pressure};
+pub(crate) use stream::{DetileQueued, WorkerSlot, pack_owner, unpack_owner};
 
 /// Configured Windows priority of the list translators, without starting them.
 pub fn translator_priority() -> i32 {

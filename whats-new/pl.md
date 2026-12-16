@@ -1,5 +1,10 @@
 # Co nowego
 
+## 0.7.6.1
+
+- Oparte na VODKA 0.7.6: płynniejsza szybka jazda z mniejszą liczbą spóźnionych tekstur, mniej zawieszeń na GeForce, gdy pojawia się nowy efekt, ustawienia obrazu HDR i ostrzeżenia o wydajności na ekranie (F11). Własne wybory tej wersji zostają. Eksperymentalne.
+- Karty z mniej niż 12 GB pamięci wideo: automatyczne skalowanie renderuje teraz ostrzej (Jakość), więc działa wolniej. Aby wrócić do dawnej szybkości, wybierz Wydajność w ustawieniach skalowania.
+
 ## 0.7.5.1
 
 - Oparte na VODKA 0.7.5: jego poprawki i przyspieszenia, bez części, które psuły tam lustra, cienie i długie sesje. Nadal eksperymentalne.

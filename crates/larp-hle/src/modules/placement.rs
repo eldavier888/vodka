@@ -402,6 +402,9 @@ fn select_cores(cores: &[(u8, u64)], allowed: u64, preferred: u64, fast: u64, mo
 
 fn chosen() -> Placement {
     let cores = classed_cores().unwrap_or_default();
+    if matches!(mode(), Mode::Title | Mode::Free) && !cores.is_empty() {
+        larp_gpu::list::set_stream_topology(cores.len(), 0);
+    }
     let process = host!("kernel32.dll", "GetCurrentProcess": extern "system" fn() -> *mut c_void)();
     let get = host!("kernel32.dll", "GetProcessAffinityMask": extern "system" fn(*mut c_void, *mut usize, *mut usize) -> i32);
     let (mut allowed, mut system) = (0usize, 0usize);
@@ -417,7 +420,9 @@ fn chosen() -> Placement {
     if matches!(mode(), Mode::Title | Mode::Free) {
         return selected;
     }
+    let physical = selected.physical;
     let Some(wanted) = selected.bound else {
+        larp_gpu::list::set_stream_topology(physical, 0);
         tracing::info!(
             processors = listed(allowed as u64),
             "thread placement: the host's cores are all alike to the process; nothing is bound"
@@ -425,6 +430,7 @@ fn chosen() -> Placement {
         return selected;
     };
     BACKGROUND_MASK.store(spare_cores(allowed as u64, fast), Relaxed);
+    larp_gpu::list::set_stream_topology(physical, background_ecores_count());
     tracing::info!(
         bound = listed(wanted as u64),
         free = listed(allowed as u64),
