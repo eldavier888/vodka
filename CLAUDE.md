@@ -96,6 +96,8 @@ the title is not named in this repository (AGENTS.md).
   `CreateCommandList1` holding the device lock the translators wait on.
 - crates/larp-gpu/src/list.rs `transient_copy_buffer` (0.7.6.4, larp PR #5404 by snakeed, via m0rsec/vodka-amd
   02d17934): a buffer a copy goes through is placed in `crate::heaps`' reused 128 MiB heaps, else committed as before.
+- crates/larp-gpu/src/host.rs `frame_times_out` (`LARP_FRAME_TIMES=<file>`, from recompdev/tequila 827511da):
+  appends every present-to-present time (microseconds) per report interval, for true 1% lows in A/B runs.
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
