@@ -1,5 +1,10 @@
 # Novetats
 
+## 0.7.5.1
+
+- Basat en VODKA 0.7.5: les seves correccions i millores de velocitat, sense les parts que hi trencaven miralls, ombres i sessions llargues. Encara experimental.
+- Sessions llargues: el joc ja no va a batzegades després de 15 a 30 minuts quan la memòria de vídeo és plena.
+
 ## 0.7.3.16
 
 - Processadors amb nuclis ràpids i lents: el so va pels ràpids, perquè cruixi menys. Experimental.

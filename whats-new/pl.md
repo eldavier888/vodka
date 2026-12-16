@@ -1,5 +1,10 @@
 # Co nowego
 
+## 0.7.5.1
+
+- Oparte na VODKA 0.7.5: jego poprawki i przyspieszenia, bez części, które psuły tam lustra, cienie i długie sesje. Nadal eksperymentalne.
+- Długie sesje: gra nie zacina się już po 15–30 minutach, gdy pamięć karty jest pełna.
+
 ## 0.7.3.16
 
 - Procesory z szybkimi i wolnymi rdzeniami: dźwięk działa na szybkich, by mniej trzeszczał. Eksperymentalne.

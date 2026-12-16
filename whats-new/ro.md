@@ -1,5 +1,10 @@
 # Noutăți
 
+## 0.7.5.1
+
+- Bazat pe VODKA 0.7.5: remedierile și accelerările lui, fără părțile care acolo stricau oglinzile, umbrele și sesiunile lungi. Încă experimental.
+- Sesiuni lungi: jocul nu mai sacadează după 15-30 de minute când memoria video este plină.
+
 ## 0.7.3.16
 
 - Procesoare cu nuclee rapide și lente: sunetul rulează pe cele rapide, pentru mai puține pârâituri. Experimental.

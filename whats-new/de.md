@@ -1,5 +1,10 @@
 # Neuigkeiten
 
+## 0.7.5.1
+
+- Basiert auf VODKA 0.7.5: seine Korrekturen und Beschleunigungen, ohne die Teile, die dort Spiegel, Schatten und lange Sitzungen kaputt machten. Noch experimentell.
+- Lange Sitzungen: Das Spiel ruckelt nach 15 bis 30 Minuten nicht mehr stärker, wenn der Grafikspeicher voll ist.
+
 ## 0.7.3.16
 
 - Prozessoren mit schnellen und langsamen Kernen: Der Ton läuft auf den schnellen, für weniger Knacken. Experimentell.
