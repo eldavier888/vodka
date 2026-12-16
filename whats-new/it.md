@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.13
+
+- Radeon e Intel Arc: correzione dei quadrati neri alla luce del sole. Su GeForce non cambia nulla. Sperimentale.
+
 ## 0.7.3.12
 
 - Alt+Invio tra finestra e schermo intero si ripristina quando l'immagine va storta, e Visualizza + Menu insieme sul controller aprono il menu delle impostazioni (F10). Sperimentale.

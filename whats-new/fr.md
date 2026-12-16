@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.13
+
+- Radeon et Intel Arc : correction des carrés noirs au soleil. Rien ne change sur GeForce. Expérimental.
+
 ## 0.7.3.12
 
 - Alt+Entrée entre fenêtre et plein écran se rétablit quand l'image se dérègle, et Affichage + Menu ensemble sur une manette ouvrent le menu des réglages (F10). Expérimental.

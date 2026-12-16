@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.13
+
+- Radeon e Intel Arc: correção dos quadrados pretos sob a luz do sol. Nada muda na GeForce. Experimental.
+
 ## 0.7.3.12
 
 - Alt+Enter entre janela e tela cheia se recupera quando a imagem dá problema, e Exibir + Menu juntos no controle abrem o menu de configurações (F10). Experimental.

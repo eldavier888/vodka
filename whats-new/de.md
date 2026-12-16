@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.13
+
+- Radeon und Intel Arc: eine Korrektur für schwarze Quadrate im Sonnenlicht. Auf GeForce ändert sich nichts. Experimentell.
+
 ## 0.7.3.12
 
 - Alt+Eingabe zwischen Fenster und Vollbild fängt sich wieder, wenn das Bild nicht stimmt, und Ansicht + Menü zusammen am Controller öffnen das Einstellungsmenü (F10). Experimentell.

@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.3.13
+
+- Radeon și Intel Arc: o corecție pentru pătratele negre în lumina soarelui. Pe GeForce nu se schimbă nimic. Experimental.
+
 ## 0.7.3.12
 
 - Alt+Enter între fereastră și ecran complet își revine când imaginea se strică, iar Vizualizare + Meniu împreună pe controller deschid meniul de setări (F10). Experimental.

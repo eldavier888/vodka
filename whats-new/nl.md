@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.3.13
+
+- Radeon en Intel Arc: een oplossing voor zwarte vierkanten in het zonlicht. Op GeForce verandert er niets. Experimenteel.
+
 ## 0.7.3.12
 
 - Alt+Enter tussen venster en volledig scherm herstelt zich als het beeld misgaat, en Weergave + Menu samen op een controller openen het instellingenmenu (F10). Experimenteel.

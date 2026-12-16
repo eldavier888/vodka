@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.13
+
+- Radeon i Intel Arc: poprawka czarnych kwadratów w słońcu. Na GeForce nic się nie zmienia. Eksperymentalne.
+
 ## 0.7.3.12
 
 - Alt+Enter między oknem a pełnym ekranem naprawia się, gdy obraz się psuje, a Widok + Menu naraz na padzie otwierają menu ustawień (F10). Eksperymentalne.

@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.13
+
+- Radeon ve Intel Arc: güneş ışığındaki siyah kareler için düzeltme. GeForce'ta hiçbir şey değişmiyor. Deneysel.
+
 ## 0.7.3.12
 
 - Pencere ile tam ekran arasında Alt+Enter, görüntü bozulduğunda kendini toparlıyor; kumandada Görünüm + Menü birlikte ayarlar menüsünü (F10) açıyor. Deneysel.

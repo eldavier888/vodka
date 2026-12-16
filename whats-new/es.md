@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.13
+
+- Radeon e Intel Arc: se corrigen los cuadros negros a la luz del sol. En GeForce no cambia nada. Experimental.
+
 ## 0.7.3.12
 
 - Alt+Intro entre ventana y pantalla completa se recupera cuando la imagen falla, y Vista + Menú juntos en un mando abren el menú de ajustes (F10). Experimental.

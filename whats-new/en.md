@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.3.13
+
+- Radeon and Intel Arc: a fix for black squares in sunlight. Nothing changes on GeForce. Experimental.
+
 ## 0.7.3.12
 
 - Alt+Enter between window and full screen recovers when the picture goes wrong, and View + Menu together on a controller open the settings menu (F10). Experimental.
