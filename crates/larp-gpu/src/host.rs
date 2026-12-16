@@ -4021,6 +4021,56 @@ impl CardConstants {
     }
 }
 
+/// `LARP_RAIN_BARRIERS` (default on; `0`/`off`/`false`/`no` turns it off, for testing):
+/// the copies into a list's private constants slab ([`HostList::card_constants_at`],
+/// [`HostList::card_srv_padded`]) are ordered with the enhanced buffer barriers of upstream
+/// 17b0a51 (v0.7.4, falling rain #2484; [`crate::barriers::card_copy_before`] / `_after`).
+/// Off, they take the legacy transition and UAV barriers they had before it (0.7.3.6), as
+/// recompdev/tequila's kill switch (e0555b49) does: an A/B for faults since 0.7.3.7. The
+/// raw-SRV half of 17b0a51 has its own switch (`LARP_RAW_SRV_REINTERPRET`). Read once.
+fn rain_barriers() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = crate::optimization("LARP_RAIN_BARRIERS");
+        if !on {
+            tracing::info!("card constant copies: legacy barriers, as before 17b0a51 (LARP_RAIN_BARRIERS=0, test)");
+        }
+        on
+    })
+}
+
+/// The legacy ordering of a copy into the constants slab (`LARP_RAIN_BARRIERS=0`): every
+/// shadow read, including fed and uploaded shadows, behind a UAV barrier on the source,
+/// and the slab back from its read state when it was readable. Only an all-zero fill has
+/// no source that could have been written by the GPU.
+fn order_card_copy<B>(
+    was_readable: bool,
+    copy_len: u64,
+    transition_dest: impl FnOnce() -> B,
+    order_source: impl FnOnce() -> B,
+    emit: impl FnOnce(&[B]),
+) {
+    match (was_readable, copy_len != 0) {
+        (true, true) => emit(&[transition_dest(), order_source()]),
+        (true, false) => emit(&[transition_dest()]),
+        (false, true) => emit(&[order_source()]),
+        (false, false) => {}
+    }
+}
+
+/// The legacy read state of the constants slab: a constant buffer (a root view) and a raw
+/// view (a table's constants), every read state a shader's buffer takes on this command
+/// list type (Issue #206: no PIXEL_SHADER_RESOURCE on COMPUTE).
+fn card_constants_state(compute: bool) -> D3D12_RESOURCE_STATES {
+    if compute {
+        D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
+    } else {
+        D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER
+            | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
+            | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE
+    }
+}
+
 /// A shared 64 KiB zero-filled upload buffer used by `HostList::card_srv_padded`
 /// to zero-pad truncated promoted constant-offset root SRVs without touching
 /// `shadow.rs`.
@@ -13979,9 +14029,24 @@ impl HostList {
         // SAFETY: an open list; both buffers are live and the ranges inside
         // them (checked above).
         unsafe {
-            crate::barriers::card_copy_before(self, Some(&shadow.buffer), &buffer, was_readable);
+            if rain_barriers() {
+                crate::barriers::card_copy_before(self, Some(&shadow.buffer), &buffer, was_readable);
+            } else {
+                order_card_copy(
+                    was_readable,
+                    len,
+                    || transition(&buffer, card_constants_state(self.compute), D3D12_RESOURCE_STATE_COPY_DEST),
+                    || uav_barrier_for(&shadow.buffer),
+                    |barriers| self.list.ResourceBarrier(barriers),
+                );
+            }
             self.list.CopyBufferRegion(&buffer, at, &shadow.buffer, offset, len);
-            crate::barriers::card_copy_after(self, Some(&shadow.buffer), &buffer);
+            if rain_barriers() {
+                crate::barriers::card_copy_after(self, Some(&shadow.buffer), &buffer);
+            } else {
+                let constants = card_constants_state(self.compute);
+                self.list.ResourceBarrier(&[transition(&buffer, D3D12_RESOURCE_STATE_COPY_DEST, constants)]);
+            }
             c.readable = true;
             self.card_reads.lock().unwrap_or_else(|e| e.into_inner()).push((
                 std::ptr::from_ref(shadow) as usize,
@@ -14033,14 +14098,29 @@ impl HostList {
         self.note_gpu_commands(|| true);
         // SAFETY: an open list; all buffer ranges verified above.
         unsafe {
-            crate::barriers::card_copy_before(self, src, &buffer, was_readable);
+            if rain_barriers() {
+                crate::barriers::card_copy_before(self, src, &buffer, was_readable);
+            } else {
+                order_card_copy(
+                    was_readable,
+                    copy_len,
+                    || transition(&buffer, card_constants_state(self.compute), D3D12_RESOURCE_STATE_COPY_DEST),
+                    || uav_barrier_for(&shadow.buffer),
+                    |barriers| self.list.ResourceBarrier(barriers),
+                );
+            }
             if copy_len > 0 {
                 self.list.CopyBufferRegion(&buffer, at, &shadow.buffer, offset, copy_len);
             }
             if let Some(zsrc) = zeros_src {
                 self.list.CopyBufferRegion(&buffer, at + copy_len, zsrc, 0, pad_len);
             }
-            crate::barriers::card_copy_after(self, src, &buffer);
+            if rain_barriers() {
+                crate::barriers::card_copy_after(self, src, &buffer);
+            } else {
+                let constants = card_constants_state(self.compute);
+                self.list.ResourceBarrier(&[transition(&buffer, D3D12_RESOURCE_STATE_COPY_DEST, constants)]);
+            }
             c.readable = true;
             if copy_len > 0 {
                 self.card_reads.lock().unwrap_or_else(|e| e.into_inner()).push((
@@ -20239,6 +20319,29 @@ mod removal_report_tests {
         list.close();
         list.release();
         crate::shadow::unregister(1, base as u64);
+    }
+
+    /// `LARP_RAIN_BARRIERS=0`: the legacy ordering (as before 17b0a51) still puts a GPU
+    /// store to the same bytes behind the barrier before each padded re-read.
+    #[test]
+    fn padded_reread_orders_an_intervening_gpu_write_even_on_the_same_slab() {
+        #[derive(Clone, Copy, PartialEq, Debug)]
+        enum Barrier { Dest, Uav }
+        let mut visible = 0;
+        let mut read = |readable, written, len| {
+            let mut barriers = Vec::new();
+            order_card_copy(readable, len, || Barrier::Dest, || Barrier::Uav, |batch| {
+                barriers.extend_from_slice(batch);
+                if batch.contains(&Barrier::Uav) {
+                    visible = written;
+                }
+            });
+            (visible, barriers)
+        };
+        assert_eq!(read(false, 1, 4), (1, vec![Barrier::Uav]));
+        // A GPU store changes the same four bytes before the next padded read.
+        assert_eq!(read(true, 2, 4), (2, vec![Barrier::Dest, Barrier::Uav]));
+        assert_eq!(read(true, 3, 0), (2, vec![Barrier::Dest]));
     }
 
     #[cfg(windows)]

@@ -264,6 +264,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_FRAME_TIMES",
     // Raw SRV reinterpretation test switch (descriptor binding, not shaders).
     "LARP_RAW_SRV_REINTERPRET",
+    // Constant-slab copy barriers test switch (Tequila e0555b49; barriers, not shaders).
+    "LARP_RAIN_BARRIERS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
