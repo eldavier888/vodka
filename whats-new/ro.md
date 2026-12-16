@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.2
+
+- O plasă de siguranță împotriva unei cauze de închidere la intrarea în lume: jocul notează problema în jurnal și continuă în loc să se închidă. Experimental.
+
 ## 0.7.6.1
 
 - Bazat pe VODKA 0.7.6: condus rapid mai fluid, cu mai puține texturi întârziate, mai puține blocări pe GeForce când apare un efect nou, setări de imagine HDR și avertismente de performanță pe ecran (F11). Alegerile proprii ale acestei versiuni rămân. Experimental.

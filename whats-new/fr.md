@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.2
+
+- Un filet de sécurité contre une cause de plantage à l'entrée dans le monde : le jeu note le problème dans son journal et continue au lieu de se fermer. Expérimental.
+
 ## 0.7.6.1
 
 - Basé sur VODKA 0.7.6 : conduite rapide plus fluide avec moins de textures en retard, moins de blocages sur GeForce quand un nouvel effet apparaît, réglages d'image HDR et alertes de performance à l'écran (F11). Les choix propres à cette version sont gardés. Expérimental.

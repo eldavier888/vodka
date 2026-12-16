@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.2
+
+- Een vangnet tegen één oorzaak van crashes bij het betreden van de wereld: het spel zet het probleem in het logboek en gaat door in plaats van te sluiten. Experimenteel.
+
 ## 0.7.6.1
 
 - Gebaseerd op VODKA 0.7.6: soepeler snel rijden met minder late texturen, minder haperingen op GeForce wanneer een nieuw effect voor het eerst verschijnt, HDR-beeldinstellingen en prestatiemeldingen op het scherm (F11). De eigen keuzes van deze versie blijven. Experimenteel.

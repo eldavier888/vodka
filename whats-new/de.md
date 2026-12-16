@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.2
+
+- Ein Sicherheitsnetz gegen eine Absturzursache beim Betreten der Welt: Das Spiel schreibt das Problem ins Protokoll und läuft weiter, statt sich zu schließen. Experimentell.
+
 ## 0.7.6.1
 
 - Basiert auf VODKA 0.7.6: flüssigeres schnelles Fahren mit weniger verspäteten Texturen, weniger Hänger auf GeForce, wenn ein neuer Effekt zum ersten Mal erscheint, HDR-Bildeinstellungen und Leistungshinweise auf dem Bildschirm (F11). Die eigenen Entscheidungen dieser Version bleiben. Experimentell.

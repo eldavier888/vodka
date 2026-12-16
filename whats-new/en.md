@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.2
+
+- A safety net against one cause of crashes when entering the world: the game notes the problem in its log and keeps going instead of closing. Experimental.
+
 ## 0.7.6.1
 
 - Based on VODKA 0.7.6: smoother fast driving with fewer late textures, fewer freezes on GeForce when a new effect first shows, HDR picture settings and on-screen performance alerts (F11). This version's own choices are kept. Experimental.

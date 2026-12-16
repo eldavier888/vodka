@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.2
+
+- Zabezpieczenie przed jedną z przyczyn awarii przy wejściu do świata: gra zapisuje problem w dzienniku i działa dalej zamiast się zamknąć. Eksperymentalne.
+
 ## 0.7.6.1
 
 - Oparte na VODKA 0.7.6: płynniejsza szybka jazda z mniejszą liczbą spóźnionych tekstur, mniej zawieszeń na GeForce, gdy pojawia się nowy efekt, ustawienia obrazu HDR i ostrzeżenia o wydajności na ekranie (F11). Własne wybory tej wersji zostają. Eksperymentalne.

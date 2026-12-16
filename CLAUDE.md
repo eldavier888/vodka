@@ -87,6 +87,10 @@ the title is not named in this repository (AGENTS.md).
   (upstream #2825/#2877) is the title refusing to read past an archive's end: a damaged or
   incomplete game file, not memory (PR #1421 misreads file offsets as pointers). The crash
   line names the archive (dstorage registers names, `name_archives_with`).
+- crates/larp-gpu/src/host.rs `typed_for_queue` (`LARP_LIST_TYPE_GUARD`, default on, 0.7.6.2, from
+  recompdev/tequila 42e15181): a command list of another type than its queue's is left out of
+  `ExecuteCommandLists` with a logged, counted error instead of removing the device (0x887A0001, seen
+  there with async compute on, our default). `crate::optimization()` in lib.rs is its default-on switch.
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`

@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.6.2
+
+- Una red de seguridad contra una causa de cierre al entrar en el mundo: el juego anota el problema en su registro y sigue en vez de cerrarse. Experimental.
+
 ## 0.7.6.1
 
 - Basado en VODKA 0.7.6: conducción rápida más fluida con menos texturas tardías, menos congelaciones en GeForce cuando aparece un efecto nuevo, ajustes de imagen HDR y avisos de rendimiento en pantalla (F11). Se mantienen las decisiones propias de esta versión. Experimental.

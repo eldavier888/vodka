@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.2
+
+- Dünyaya girerken çökmenin bir nedenine karşı güvenlik ağı: oyun sorunu günlüğe yazar ve kapanmak yerine devam eder. Deneysel.
+
 ## 0.7.6.1
 
 - VODKA 0.7.6 tabanlı: geç gelen dokuların azaldığı daha akıcı hızlı sürüş, yeni bir efekt ilk göründüğünde GeForce'ta daha az donma, HDR görüntü ayarları ve ekranda performans uyarıları (F11). Bu sürümün kendi tercihleri korunuyor. Deneysel.
