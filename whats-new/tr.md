@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.5
+
+- FSR ölçekleme: aniden aşırı parlak olan kareler artık yok.
+
 ## 0.7.6.4
 
 - Oyun ekran kartında veri taşırken daha az küçük takılma. Deneysel.

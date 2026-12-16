@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.5
+
+- FSR-Hochskalierung: keine Bilder mehr, die plötzlich viel zu hell werden.
+
 ## 0.7.6.4
 
 - Weniger kleine Ruckler, wenn das Spiel Daten auf der Grafikkarte verschiebt. Experimentell.

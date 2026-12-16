@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.6.5
+
+- Upscaling FSR: niente più fotogrammi che diventano all'improvviso troppo chiari.
+
 ## 0.7.6.4
 
 - Meno piccoli scatti quando il gioco sposta dati sulla scheda video. Sperimentale.

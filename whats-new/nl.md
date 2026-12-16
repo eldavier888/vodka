@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.5
+
+- FSR-opschaling: geen beelden meer die opeens veel te licht worden.
+
 ## 0.7.6.4
 
 - Minder kleine schokjes wanneer het spel gegevens op de videokaart verplaatst. Experimenteel.

@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.5
+
+- Escalado FSR: acabáronse os fotogramas que de súpeto se ven demasiado claros.
+
 ## 0.7.6.4
 
 - Menos tiróns pequenos cando o xogo move datos na tarxeta gráfica. Experimental.

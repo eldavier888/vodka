@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.5
+
+- Scalare FSR: nu mai apar cadre care devin brusc mult prea luminoase.
+
 ## 0.7.6.4
 
 - Mai puține mici sacadări când jocul mută date pe placa video. Experimental.

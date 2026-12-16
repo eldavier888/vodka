@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.5
+
+- Mise à l'échelle FSR : plus d'images qui deviennent soudain beaucoup trop claires.
+
 ## 0.7.6.4
 
 - Moins de petites saccades quand le jeu déplace des données sur la carte graphique. Expérimental.

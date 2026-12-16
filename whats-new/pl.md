@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.5
+
+- Skalowanie FSR: koniec z klatkami, które nagle stają się o wiele za jasne.
+
 ## 0.7.6.4
 
 - Mniej drobnych przycięć, gdy gra przenosi dane na karcie graficznej. Eksperymentalne.

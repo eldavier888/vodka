@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.6.5
+
+- Escalat FSR: s'han acabat els fotogrames que de sobte es veuen massa clars.
+
 ## 0.7.6.4
 
 - Menys estrebades petites quan el joc mou dades a la targeta gràfica. Experimental.

@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.5
+
+- FSR upscaling: no more frames that suddenly turn far too bright.
+
 ## 0.7.6.4
 
 - Fewer small hitches when the game moves data around on the graphics card. Experimental.

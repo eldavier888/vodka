@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.5
+
+- Escala FSR: acabaram os quadros que de repente ficam claros demais.
+
 ## 0.7.6.4
 
 - Menos pequenos engasgos quando o jogo move dados na placa de vídeo. Experimental.
