@@ -98,6 +98,13 @@ the title is not named in this repository (AGENTS.md).
   02d17934): a buffer a copy goes through is placed in `crate::heaps`' reused 128 MiB heaps, else committed as before.
 - crates/larp-gpu/src/host.rs `frame_times_out` (`LARP_FRAME_TIMES=<file>`, from recompdev/tequila 827511da):
   appends every present-to-present time (microseconds) per report interval, for true 1% lows in A/B runs.
+- crates/larp-gpu/src/draw.rs `raw_srv_reinterpret()` (`LARP_RAW_SRV_REINTERPRET`, default on = upstream's):
+  `LARP_RAW_SRV_REINTERPRET=0` drops 17b0a51's raw-SRV reinterpretation (shape 10 bound raw), as
+  recompdev/tequila 688db7c6 did. A test switch for the mirror faults of #2862; keep it until that is settled.
+- From other forks (2026-12-16 scan of other VODKA forks): also
+  0.7.6.5 FSR pre-exposure 1.0 when invalid (PKMNPlatin 90229ef7) and 0.7.6.6 meshemu lean remake
+  (vodka-gtx10 b2376f44). Not taken: vodka-gtx10's tree-leaf replacement (ea34d03d, would also turn it
+  back on for RTX), ray-query miss fix (vodka-rdna 18c57226, needs a hand-port on our rayquery.rs).
 
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`

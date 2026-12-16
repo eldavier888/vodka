@@ -307,6 +307,23 @@ fn opt_flag(name: &str) -> bool {
     })
 }
 
+/// `LARP_RAW_SRV_REINTERPRET` (default on; `0`/`off`/`false` turns it off, for testing):
+/// a promoted raw SRV whose staged view is a typed buffer (shape `10`) is bound as a raw
+/// view over the same shadow copy, as upstream 17b0a51 (v0.7.4, falling rain #2484)
+/// does. Off, it is a shape mismatch again (a null view), as before 17b0a51. An A/B
+/// switch for mirror and reflection faults since v0.7.4 (upstream #2862): recompdev/tequila
+/// left this part of 17b0a51 out (688db7c6). The barrier half of 17b0a51 is not affected.
+fn raw_srv_reinterpret() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = opt_flag("LARP_RAW_SRV_REINTERPRET");
+        if !on {
+            tracing::info!("promoted raw SRVs over typed buffers: not reinterpreted (LARP_RAW_SRV_REINTERPRET=0, test)");
+        }
+        on
+    })
+}
+
 static PROMOTED_SRV_STATS: [AtomicU64; 12] = [const { AtomicU64::new(0) }; 12];
 static PROMOTED_TABLE_SRV_STATS: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 /// Bundles bound from the list's cache, bundles made, views copied into
@@ -9438,7 +9455,7 @@ impl State {
                 return Some((q.index, bias));
             }
             let raw_reinterpreted = (is_raw_uav && actual == (crate::descriptor::host::UAV_SHAPE | 10))
-                || (is_raw_srv && actual == 10);
+                || (is_raw_srv && actual == 10 && raw_srv_reinterpret());
             if !adapt(actual) && !raw_reinterpreted {
                 inc_promoted_table_srv(8);
                 note_shape_mismatch(uav, base_shape, actual);
@@ -9488,7 +9505,7 @@ impl State {
                         *steady_out = false;
                         already_readable = true;
                         Some(taken.view().clone())
-                    } else if is_raw_srv && actual == 10 {
+                    } else if is_raw_srv && actual == 10 && raw_srv_reinterpret() {
                         if !view_steady {
                             *steady_out = false;
                         }
