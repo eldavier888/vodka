@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.12
+
+- Alt+Enter entre janela e tela cheia se recupera quando a imagem dá problema, e Exibir + Menu juntos no controle abrem o menu de configurações (F10). Experimental.
+
 ## 0.7.3.11
 
 - Teclado e mouse: na academia, levantar pesos responde aos cliques na hora.

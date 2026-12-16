@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.3.12
+
+- Alt+Intro entre xanela e pantalla completa recupérase cando a imaxe falla, e Vista + Menú á vez nun mando abren o menú de axustes (F10). Experimental.
+
 ## 0.7.3.11
 
 - Teclado e rato: no ximnasio, levantar pesas responde aos clics de inmediato.

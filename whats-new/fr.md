@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.3.12
+
+- Alt+Entrée entre fenêtre et plein écran se rétablit quand l'image se dérègle, et Affichage + Menu ensemble sur une manette ouvrent le menu des réglages (F10). Expérimental.
+
 ## 0.7.3.11
 
 - Clavier et souris : à la salle de sport, soulever des poids réagit tout de suite aux clics.

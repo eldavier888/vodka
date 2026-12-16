@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.3.12
+
+- Alt+Invio tra finestra e schermo intero si ripristina quando l'immagine va storta, e Visualizza + Menu insieme sul controller aprono il menu delle impostazioni (F10). Sperimentale.
+
 ## 0.7.3.11
 
 - Tastiera e mouse: in palestra, il sollevamento pesi risponde subito ai clic.

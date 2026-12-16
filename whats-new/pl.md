@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.3.12
+
+- Alt+Enter między oknem a pełnym ekranem naprawia się, gdy obraz się psuje, a Widok + Menu naraz na padzie otwierają menu ustawień (F10). Eksperymentalne.
+
 ## 0.7.3.11
 
 - Klawiatura i mysz: na siłowni podnoszenie ciężarów od razu reaguje na kliknięcia.

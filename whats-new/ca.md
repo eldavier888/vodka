@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.3.12
+
+- Alt+Retorn entre finestra i pantalla completa es recupera quan la imatge falla, i Vista + Menú alhora en un comandament obren el menú d'ajustos (F10). Experimental.
+
 ## 0.7.3.11
 
 - Teclat i ratolí: al gimnàs, aixecar peses respon als clics de seguida.

@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.3.12
+
+- Pencere ile tam ekran arasında Alt+Enter, görüntü bozulduğunda kendini toparlıyor; kumandada Görünüm + Menü birlikte ayarlar menüsünü (F10) açıyor. Deneysel.
+
 ## 0.7.3.11
 
 - Klavye ve fare: spor salonunda ağırlık kaldırma tıklamalara hemen tepki veriyor.

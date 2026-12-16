@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.3.12
+
+- Alt+Intro entre ventana y pantalla completa se recupera cuando la imagen falla, y Vista + Menú juntos en un mando abren el menú de ajustes (F10). Experimental.
+
 ## 0.7.3.11
 
 - Teclado y ratón: en el gimnasio, levantar pesas responde a los clics al instante.

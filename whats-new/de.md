@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.3.12
+
+- Alt+Eingabe zwischen Fenster und Vollbild fängt sich wieder, wenn das Bild nicht stimmt, und Ansicht + Menü zusammen am Controller öffnen das Einstellungsmenü (F10). Experimentell.
+
 ## 0.7.3.11
 
 - Tastatur und Maus: Im Fitnessstudio reagiert das Gewichtheben sofort auf Klicks.
