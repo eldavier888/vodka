@@ -96,6 +96,22 @@ pub(crate) fn pascal_left_out(hash: &str) -> bool {
     PASCAL_HANGS.iter().any(|h| h.eq_ignore_ascii_case(hash)) && patch()
 }
 
+/// GTX 10 build: the most root DWORDs a mesh pipeline's root signature may take for the patch
+/// to add its three-step emulation parameters (a UAV, two SRVs and 3 constants: 9 DWORDs of 64).
+pub(crate) const MESHEMU_ROOT_DWORDS: u32 = 55;
+
+/// GTX 10 build: logs a mesh pipeline made again without promoted bindings so that the patch
+/// can draw it the three-step way (it has no corner conversion). Once per pipeline, 500 at most.
+pub(crate) fn note_lean(name: &str, root_dwords: u32) {
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if seen.len() >= 500 || seen.iter().any(|n| n == name) {
+        return;
+    }
+    seen.push(name.to_owned());
+    tracing::info!(pipeline = %name, root_dwords, "mesh pipeline without a corner conversion: made without promoted bindings so the mesh shader patch can draw it");
+}
+
 type Ask = unsafe extern "C" fn(*mut std::ffi::c_void) -> u32;
 
 /// The patch's `MeshemuCorner`, once its module is loaded; none without the

@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.6
+
+- GTX-9- und GTX-10-Karten: Sand wird aus der Nähe wieder gezeichnet. Experimentell.
+
 ## 0.7.6.5
 
 - FSR-Hochskalierung: keine Bilder mehr, die plötzlich viel zu hell werden.

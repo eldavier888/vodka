@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.6
+
+- Plăci GTX 9 și 10: nisipul se vede din nou de aproape. Experimental.
+
 ## 0.7.6.5
 
 - Scalare FSR: nu mai apar cadre care devin brusc mult prea luminoase.

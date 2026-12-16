@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.6
+
+- Tarxetas GTX 9 e 10: a area volve verse de preto. Experimental.
+
 ## 0.7.6.5
 
 - Escalado FSR: acabáronse os fotogramas que de súpeto se ven demasiado claros.

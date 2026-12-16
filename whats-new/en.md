@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.6
+
+- GTX 9 and 10 cards: sand is drawn again when seen up close. Experimental.
+
 ## 0.7.6.5
 
 - FSR upscaling: no more frames that suddenly turn far too bright.

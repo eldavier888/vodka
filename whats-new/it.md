@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.6.6
+
+- Schede GTX 9 e 10: la sabbia si vede di nuovo da vicino. Sperimentale.
+
 ## 0.7.6.5
 
 - Upscaling FSR: niente più fotogrammi che diventano all'improvviso troppo chiari.

@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.6
+
+- Cartes GTX 9 et 10 : le sable s'affiche de nouveau quand on le voit de près. Expérimental.
+
 ## 0.7.6.5
 
 - Mise à l'échelle FSR : plus d'images qui deviennent soudain beaucoup trop claires.

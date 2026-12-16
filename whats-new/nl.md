@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.6
+
+- GTX 9- en 10-kaarten: zand wordt van dichtbij weer getekend. Experimenteel.
+
 ## 0.7.6.5
 
 - FSR-opschaling: geen beelden meer die opeens veel te licht worden.

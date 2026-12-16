@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.6
+
+- Karty GTX 9 i 10: piasek z bliska znów jest rysowany. Eksperymentalne.
+
 ## 0.7.6.5
 
 - Skalowanie FSR: koniec z klatkami, które nagle stają się o wiele za jasne.

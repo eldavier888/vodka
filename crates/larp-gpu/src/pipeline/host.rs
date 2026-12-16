@@ -1716,6 +1716,20 @@ impl HostPipeline {
                 Err(e) => return rejected("mesh", e),
             };
             tracing::trace!(?shaders, "host mesh pipeline: made");
+            // GTX 10 build: the mesh shader patch draws a pipeline without a corner conversion
+            // the three-step way, which needs 9 root DWORDs of its own (`MESHEMU_ROOT_DWORDS`);
+            // promoted bindings can leave less, and the patch then drops all its draws (sand up
+            // close, 0.7.2). Such a pipeline is made again without promotions.
+            if !lean
+                && can_reduce
+                && root_dwords > crate::meshemu::MESHEMU_ROOT_DWORDS
+                && crate::meshemu::patch()
+                && crate::meshemu::corner(&pso) == 0
+            {
+                crate::meshemu::note_lean(&format!("{shaders:?}"), root_dwords);
+                drop(pso);
+                return Self::build(shaders, Some(g), quad, fallback, true);
+            }
             crate::host::name(&pso, || format!("{shaders:?}"));
             let pso_unk = pso.cast::<windows::core::IUnknown>().ok();
             let root_unk = root.cast::<windows::core::IUnknown>().ok();

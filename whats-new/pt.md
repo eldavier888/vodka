@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.6
+
+- Placas GTX 9 e 10: a areia volta a aparecer de perto. Experimental.
+
 ## 0.7.6.5
 
 - Escala FSR: acabaram os quadros que de repente ficam claros demais.

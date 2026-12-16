@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.6
+
+- GTX 9 ve 10 kartlar: kum yakından yeniden çiziliyor. Deneysel.
+
 ## 0.7.6.5
 
 - FSR ölçekleme: aniden aşırı parlak olan kareler artık yok.

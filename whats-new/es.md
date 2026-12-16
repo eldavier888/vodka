@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.6.6
+
+- Tarjetas GTX 9 y 10: la arena vuelve a verse de cerca. Experimental.
+
 ## 0.7.6.5
 
 - Escalado FSR: se acabaron los fotogramas que de repente se ven demasiado claros.

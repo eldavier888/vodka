@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.6.6
+
+- Targetes GTX 9 i 10: la sorra torna a veure's de prop. Experimental.
+
 ## 0.7.6.5
 
 - Escalat FSR: s'han acabat els fotogrames que de sobte es veuen massa clars.
