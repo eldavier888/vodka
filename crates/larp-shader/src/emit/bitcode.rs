@@ -2522,6 +2522,82 @@ mod tests {
         strict[i as usize]
     }
 
+    /// `LARP_RQ_MISS_GUARD` / Intel (vodka-rdna 18c57226): guarded, a ray query's
+    /// committed-hit getters are only in a block a committed triangle hit enters, with a
+    /// miss's values joined after it, and the optimiser keeps them there; unguarded they
+    /// stay where they were (in the status block), so the default output is unchanged.
+    #[test]
+    fn committed_hit_getters_stay_behind_the_hit_branch_when_guarded() {
+        use crate::emit::shader::Shader;
+
+        for bary in [false, true] {
+            for guarded in [false, true] {
+                let mut s = Shader::new(false);
+                let d = s.entry;
+                let flags = s.m.i32(0);
+                let rq = s.op(d, "allocateRayQuery", Attr::NoUnwind, s.t.i32, 178, &[flags]);
+                let status = s.op(d, "rayQuery_StateScalar.i32", Attr::ReadOnly, s.t.i32, 184, &[rq]);
+                let one = s.m.i32(1);
+                let hit = s.m.cmp(d, pred::EQ, status, one);
+                let r = s.committed_reads(d, hit, rq, bary, guarded);
+                let mut values = vec![r.t, r.front, r.geometry];
+                values.extend(r.bary.iter().flatten());
+                values.extend(&r.fields);
+                let j = r.after_hit.unwrap_or(d);
+                // Keep every value live through the optimiser.
+                s.op(j, "testSink", Attr::NoUnwind, s.t.void, 0, &values);
+                let m = &mut s.m;
+                m.terminate(j, Term::Ret);
+                let getters = [200, 192, 207, 208, 209, 210, 215];
+                let calls = |m: &Module, b: usize| {
+                    m.blocks[b]
+                        .body
+                        .iter()
+                        .filter_map(|&id| {
+                            let Op::Call(_, args) = &m.insts[id as usize].op else { return None };
+                            m.int_value(args[0])
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let check = |m: &Module| {
+                    let in_d = calls(m, d);
+                    if !guarded {
+                        assert_eq!(r.after_hit, None);
+                        for op in getters {
+                            assert!(in_d.contains(&op), "{op} read in the status block");
+                        }
+                        assert_eq!(in_d.iter().filter(|&&op| op == 194).count(), 2 * usize::from(bary));
+                        return;
+                    }
+                    let Some(Term::CondBr(cond, on_hit, after)) = m.term(d) else { panic!() };
+                    assert_eq!((cond, Some(after)), (hit, r.after_hit));
+                    assert!(in_d.contains(&184));
+                    for op in getters.iter().chain(&[194]) {
+                        assert!(!in_d.contains(op), "{op} read before the hit branch");
+                    }
+                    let reads = calls(m, on_hit);
+                    for op in getters {
+                        assert!(reads.contains(&op), "{op} read on a hit");
+                    }
+                    assert_eq!(reads.iter().filter(|&&op| op == 194).count(), 2 * usize::from(bary));
+                    assert!(matches!(m.term(on_hit), Some(Term::Br(b)) if b == after));
+                };
+                check(m);
+                if guarded {
+                    // A miss takes 0 / false / 0.0, never a getter's value.
+                    for &v in &values {
+                        let V::Inst(id) = v else { panic!() };
+                        let Op::Phi(edges) = &m.insts[id as usize].op else { panic!() };
+                        let miss = edges.iter().find(|e| e.1 == d).unwrap().0;
+                        assert!(matches!(miss, V::Const(_)), "a miss's value is a constant");
+                    }
+                }
+                m.optimise(opt::ALL);
+                check(m);
+            }
+        }
+    }
+
     #[test]
     fn strict_fp_traces_denominator_through_division() {
         let mut m = Module::default();
