@@ -288,6 +288,13 @@ pub fn run(
     if larp_core::switch::on("LARP_KIND_LOOKUP_GUARD") && larp_loader::enable_kind_lookup_guard(&hash, image.base()) {
         tracing::info!("kind lookup guard enabled (LARP_KIND_LOOKUP_GUARD=1)");
     }
+    // Every crash record says what it is from (plan item 46).
+    larp_loader::identify_crashes(format!(
+        "vodka {} (build {}), {}",
+        crate::whats_new::version().unwrap_or(env!("CARGO_PKG_VERSION")),
+        env!("VODKA_BUILD_ID"),
+        larp_gpu::setup::card_line().unwrap_or_else(|| "card unknown".into())
+    ));
     larp_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     larp_hle::modules::kernel::report_host_aborts();
     larp_hle::modules::kernel::save_pipelines_on_console_close();

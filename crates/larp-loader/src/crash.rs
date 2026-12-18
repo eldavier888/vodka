@@ -40,6 +40,7 @@ static SEH_LOG: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
 /// Also appends every unhandled-exception report and panic to `file`, so a
 /// crash can be read after the console is gone.
 pub fn log_crashes_to(file: std::path::PathBuf) {
+    keep_small(&file);
     if LOG.set(file).is_ok() {
         if let Some(handle) = LOG.get().and_then(|path| open_crash_log(path).ok()) {
             let _ = SEH_LOG.set(handle);
@@ -81,6 +82,27 @@ fn append_to_log(text: &str) {
     }
 }
 
+/// The most a crash log grows to: past it, at the next start it becomes
+/// `<name>.old` (one older file kept) and a new one begins.
+const CRASH_LOG_MOST: u64 = 1 << 20;
+
+fn keep_small(file: &std::path::Path) {
+    if std::fs::metadata(file).is_ok_and(|m| m.len() > CRASH_LOG_MOST) {
+        let mut old = file.as_os_str().to_owned();
+        old.push(".old");
+        let _ = std::fs::rename(file, old);
+    }
+}
+
+/// What every crash record says it is from (version, build, card, driver),
+/// made at start: the header is written where nothing may be allocated.
+static IDENTITY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Sets the line every crash record's header carries after its time.
+pub fn identify_crashes(identity: String) {
+    let _ = IDENTITY.set(identity);
+}
+
 fn write_header(file: &mut impl Write) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -88,6 +110,10 @@ fn write_header(file: &mut impl Write) {
     let mut header = Text::<96>::new();
     let _ = writeln!(header, "unix time {now}, process {}", std::process::id());
     let _ = file.write_all(header.as_str().as_bytes());
+    if let Some(identity) = IDENTITY.get() {
+        let _ = file.write_all(identity.as_bytes());
+        let _ = file.write_all(b"\n");
+    }
 }
 
 /// The title's last debug messages, kept for crash reports.
@@ -1318,6 +1344,20 @@ mod clwb_loop_tests {
 mod report_tests {
     use super::*;
 
+    #[test]
+    fn a_crash_log_past_its_size_is_set_aside_once() {
+        let dir = std::env::temp_dir().join(format!("larp-crashlog-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("crashes.log");
+        let old = dir.join("crashes.log.old");
+        std::fs::write(&log, vec![b'x'; 16]).unwrap();
+        keep_small(&log);
+        assert!(log.exists() && !old.exists(), "a small log stays");
+        std::fs::write(&log, vec![b'x'; CRASH_LOG_MOST as usize + 1]).unwrap();
+        keep_small(&log);
+        assert!(!log.exists() && old.exists(), "a large log becomes .old");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     // Track only the reporting thread. Other tests and the harness may
     // allocate concurrently. The counter itself uses constant native TLS.
     struct CountAllocations;

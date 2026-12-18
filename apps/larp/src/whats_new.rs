@@ -24,6 +24,11 @@ const ALL: &[Notes] = notes![
     "uk", "zh-Hans", "zh-Hant",
 ];
 
+/// This build's version as the notes name it (`<VODKA version>.<ours>`): the newest.
+pub fn version() -> Option<&'static str> {
+    versions(ALL[0].1).next().map(|(version, _)| version)
+}
+
 /// The notes for a language tag (`fr`, `pt-BR`, `zh-TW`).
 fn notes_for(tag: &str) -> Option<Notes> {
     let tag = tag.trim().replace('_', "-").to_ascii_lowercase();

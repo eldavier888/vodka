@@ -8,7 +8,7 @@ use windows::core::Interface;
 /// The lines, in the order they are said.
 pub fn lines() -> Vec<String> {
     let mut lines = vec![windows_build(), processor(), memory()];
-    lines.extend(card());
+    lines.extend(card_line().map(|card| format!("system: {card}")));
     lines.extend(display());
     lines
 }
@@ -98,7 +98,7 @@ fn memory() -> String {
 /// The first hardware adapter in Windows' high-performance order, with its
 /// driver's version (the user-mode driver's, as the driver's own tools give
 /// it: a.b.c.d; NVIDIA's is also said as NVIDIA numbers it).
-fn card() -> Option<String> {
+pub fn card_line() -> Option<String> {
     // SAFETY: plain DXGI enumeration; each descriptor is of a live adapter.
     unsafe {
         let factory = CreateDXGIFactory2::<IDXGIFactory6>(DXGI_CREATE_FACTORY_FLAGS(0)).ok()?;
@@ -122,7 +122,7 @@ fn card() -> Option<String> {
                 format!("driver {}.{}.{}.{}{nvidia}", parts[0], parts[1], parts[2], parts[3])
             },
         );
-        Some(format!("system: card {name}, {} MiB of its own, {driver}", desc.DedicatedVideoMemory >> 20))
+        Some(format!("card {name}, {} MiB of its own, {driver}", desc.DedicatedVideoMemory >> 20))
     }
 }
 
