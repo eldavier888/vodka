@@ -122,7 +122,7 @@ const PACKAGES: &[Package] = &[
                 "66844F10251CC1C10619ED5D8E4E3224F564900EE6D69BA87D63DE782ADDAE40",
             ),
             Member::new(
-                "LICENSE.txt",
+                "sdl3-license.txt",
                 "LICENSE.txt",
                 "1c040b8271b37e5076359f8fd54240e371114112924d2df81ef87c7d6a1dfdfd",
             ),
