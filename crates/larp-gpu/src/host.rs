@@ -16307,11 +16307,20 @@ struct Meter {
 /// order they happened, one line per report interval (`<unix ms> <us> <us> ...`). For benchmarks
 /// that need the frame-by-frame distribution (true 1% lows) instead of the interval percentiles.
 /// Off unless set; appends, so one file can hold a whole run.
+/// Plan item 51: a relative `LARP_FRAME_TIMES` is beside the program, not in
+/// whatever folder a launcher started it in.
+fn frame_times_path(path: std::path::PathBuf) -> std::path::PathBuf {
+    if path.is_absolute() {
+        return path;
+    }
+    std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join(&path))).unwrap_or(path)
+}
+
 fn frame_times_out(times: &[u32]) {
     use std::io::Write;
     static OUT: OnceLock<Option<Mutex<std::io::BufWriter<std::fs::File>>>> = OnceLock::new();
     let Some(out) = OUT.get_or_init(|| {
-        let path = std::env::var_os("LARP_FRAME_TIMES")?;
+        let path = frame_times_path(std::path::PathBuf::from(std::env::var_os("LARP_FRAME_TIMES")?));
         match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
             Ok(file) => Some(Mutex::new(std::io::BufWriter::new(file))),
             Err(e) => {
@@ -20784,7 +20793,15 @@ mod removal_report_tests {
 
 #[cfg(test)]
 mod bench_tests {
-    use super::{bench_parse, iso_utc, relative_hitch_us};
+    use super::{bench_parse, frame_times_path, iso_utc, relative_hitch_us};
+
+    #[test]
+    fn a_relative_frame_times_file_is_beside_the_program() {
+        let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+        assert_eq!(frame_times_path("times.txt".into()), exe_dir.join("times.txt"));
+        let absolute = std::env::temp_dir().join("times.txt");
+        assert_eq!(frame_times_path(absolute.clone()), absolute);
+    }
 
     #[test]
     fn the_relative_hitch_threshold_follows_slow_runs_only() {
