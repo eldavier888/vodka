@@ -29,7 +29,14 @@ pub fn run(
     let hash = prepared.original_hash.to_hex();
     match larp_game::identify(&hash) {
         Some(build) => println!("build          {} ({hash})", build.label),
-        None => println!("build          unknown ({hash})"),
+        None => {
+            println!("build          unknown ({hash})");
+            tracing::warn!(
+                hash = hash.as_str(),
+                "this game build is not one the layer knows (it is made for build 1.0.2.1): its fixes and hooks \
+                 by address are left out, and it may not start or may draw wrongly"
+            );
+        }
     }
 
     // Patch only the loader's private copy. The original hash selects the

@@ -349,6 +349,14 @@ fn report_setup() {
     for line in larp_gpu::setup::lines() {
         tracing::info!("{line}");
     }
+    if let Some(limit) = larp_gpu::setup::commit_limit().filter(|&l| l < larp_gpu::setup::LOW_COMMIT_LIMIT) {
+        tracing::warn!(
+            commit_limit_gib = limit >> 30,
+            "Windows lets programs use little memory here (memory plus page file under 32 GiB): the game can end for \
+             want of it. Let Windows manage the page file size (System > About > Advanced system settings > \
+             Performance > Advanced > Virtual memory), or give it more room on a drive with free space"
+        );
+    }
     let bundled: Vec<&str> = BUNDLED.get().into_iter().flatten().filter_map(|l| l.split('=').next()).collect();
     let mut set: Vec<(String, String)> = std::env::vars_os()
         .filter_map(|(k, v)| Some((k.into_string().ok()?, v.to_string_lossy().into_owned())))
@@ -471,6 +479,7 @@ fn main() -> Result<()> {
     }
     let _log_flush = LogFlushGuard;
     report_mesh_patch(&mesh_patch, windows_d3d12);
+    agility::report();
     // The baseline launcher inspects this marker before starting a v3 binary
     // on older CPUs. Leave custom builds targeting a lower baseline alone.
     #[cfg(all(

@@ -76,6 +76,20 @@ fn processor() -> String {
     format!("system: {name}, {threads} logical processors")
 }
 
+/// The commit limit (physical memory plus page files), in bytes.
+pub fn commit_limit() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: a plain-data structure, its length set before the call.
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+    // SAFETY: as above.
+    (unsafe { GlobalMemoryStatusEx(&mut m) } != 0).then_some(m.ullTotalPageFile)
+}
+
+/// Under this commit limit the title's reservations can end the game for
+/// want of memory (32 GiB: RAM and page file together).
+pub const LOW_COMMIT_LIMIT: u64 = 32 << 30;
+
 fn memory() -> String {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     // SAFETY: a plain-data structure, its length set before the call.

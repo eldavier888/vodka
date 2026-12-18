@@ -46,11 +46,26 @@ pub fn choose() {
         (true, _) => (os_runtime(), "LARP_AGILITY=0"),
         (false, None) => (os_runtime(), "no D3D12\\D3D12Core.dll beside larp.exe"),
         (false, Some(None)) => (os_runtime(), "D3D12\\D3D12Core.dll is no Agility SDK runtime"),
-        (false, Some(Some(620))) => return,
+        (false, Some(Some(620))) => {
+            let _ = CHOSEN.set("D3D12 runtime: the Agility SDK's, version 620 (D3D12\\D3D12Core.dll beside vodka.exe)".into());
+            return;
+        }
         (false, Some(Some(v))) => (v, "the version of D3D12\\D3D12Core.dll"),
     };
     D3D12SDKVersion.store(version, Ordering::Relaxed);
     eprintln!("D3D12 runtime: asking Windows for SDK version {version} ({why})");
+    let _ = CHOSEN.set(format!("D3D12 runtime: asking Windows for SDK version {version} ({why})"));
+}
+
+/// What [`choose`] chose, said in the log once it is open ([`report`]): it
+/// runs before the log, and said nothing in the usual case.
+static CHOSEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Plan item 50: the runtime chosen, always in the log.
+pub fn report() {
+    if let Some(line) = CHOSEN.get() {
+        tracing::info!("{line}");
+    }
 }
 
 /// The Agility SDK version of a `D3D12Core.dll` (its file version is
