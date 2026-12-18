@@ -908,10 +908,11 @@ fn first_bind_lock_enabled() -> bool {
     *ON.get_or_init(|| parse_first_bind_lock(std::env::var("LARP_PSO_FIRST_BIND_LOCK").ok().as_deref()))
 }
 
-/// On unless the variable is `0`, `off`, `false` or `no`.
+/// Fork: off unless the variable is `1`, `on`, `true` or `yes` (upstream PR
+/// #2656 has it on unless turned off; here an untried change waits for play).
 fn parse_first_bind_lock(raw: Option<&str>) -> bool {
-    !raw.map(str::trim).is_some_and(|v| {
-        ["0", "off", "false", "no"].iter().any(|off| v.eq_ignore_ascii_case(off))
+    raw.map(str::trim).is_some_and(|v| {
+        ["1", "on", "true", "yes"].iter().any(|on| v.eq_ignore_ascii_case(on))
     })
 }
 
@@ -2613,11 +2614,11 @@ mod tests {
     }
 
     #[test]
-    fn first_bind_lock_is_on_unless_turned_off() {
-        for raw in [None, Some(""), Some("1"), Some("on"), Some(" yes ")] {
+    fn first_bind_lock_is_off_unless_turned_on() {
+        for raw in [Some("1"), Some("on"), Some(" yes "), Some("TRUE")] {
             assert!(parse_first_bind_lock(raw), "{raw:?}");
         }
-        for raw in [Some("0"), Some(" off\r"), Some("FALSE"), Some("No")] {
+        for raw in [None, Some(""), Some("0"), Some(" off\r"), Some("FALSE"), Some("No")] {
             assert!(!parse_first_bind_lock(raw), "{raw:?}");
         }
     }
