@@ -1,6 +1,14 @@
 name: Windows checks
 
 on:
+  # Pushes to the branches the launchers build or that get merged into them: this fork works
+  # by pushes, not pull requests, so a PR-only trigger never ran.
+  push:
+    branches: [main, cloud-dev, cloud-dev-thread]
+    paths-ignore:
+      - '**/*.md'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/assets/**'
   pull_request:
     paths-ignore:
       - '**/*.md'
