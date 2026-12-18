@@ -35,6 +35,7 @@ pub(super) fn response_text(response: reqwest::blocking::Response, limit: u64) -
 }
 
 fn fetch<T: DeserializeOwned>(source: Source, suffix: &str) -> Result<T> {
+    ensure!(super::MIRROR || source == Source::GitHub, "This build does not update from the mirror.");
     let client = http_client(Duration::from_secs(20))?;
     let mut request = client.get(format!("{}{suffix}", source.api()));
     if source == Source::GitHub {
@@ -129,6 +130,9 @@ pub(super) fn release(source: Source, tag: Option<&str>) -> Result<UpdateInfo> {
 pub(super) fn rollback(tag: &str) -> Result<UpdateInfo> {
     rollback_version(tag)?;
     release(Source::GitHub, Some(tag)).or_else(|github| {
+        if !super::MIRROR {
+            return Err(github.context(format!("Could not verify {tag}")));
+        }
         release(Source::Mirror, Some(tag)).map_err(|mirror| {
             anyhow!("Could not verify {tag}. GitHub: {github:#}. Mirror: {mirror:#}")
         })
@@ -157,6 +161,9 @@ fn list(source: Source) -> Result<Vec<UpdateInfo>> {
 
 pub fn previous_releases() -> Result<Vec<UpdateInfo>> {
     list(Source::GitHub).or_else(|github| {
+        if !super::MIRROR {
+            return Err(github.context("Could not list releases"));
+        }
         list(Source::Mirror).map_err(|mirror| {
             anyhow!("Could not list releases. GitHub: {github:#}. Mirror: {mirror:#}")
         })
@@ -324,7 +331,7 @@ mod tests {
         for nullable in [false, true] {
             let mut json = serde_json::json!({
                 "tag_name":"v0.5.0", "draft":false, "prerelease":false,
-                "html_url":"https://github.com/skuza-oss/vodka/releases/tag/v0.5.0"
+                "html_url": format!("https://github.com/{REPO}/releases/tag/v0.5.0")
             });
             if nullable {
                 json["name"] = serde_json::Value::Null;

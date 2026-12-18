@@ -21,7 +21,14 @@ mod history;
 mod install;
 pub use history::previous_releases;
 
-pub const REPO: &str = "skuza-oss/vodka";
+/// This fork, not upstream (skuza-oss/vodka): upstream's builds have no GTX 10
+/// support and none of this fork's changes, so updating from them would
+/// replace this build with another program. While this repository has no
+/// releases, a check says it could not find one.
+pub const REPO: &str = "eldavier888/vodka";
+
+/// The mirror (git.gtahub.st) carries upstream's releases only: not asked.
+pub(crate) const MIRROR: bool = false;
 
 /// Read the release stamp without executing the configured runtime.
 pub(crate) fn installed_build_id(path: &Path) -> Option<String> {
@@ -58,7 +65,7 @@ impl Source {
 
     fn api(self) -> &'static str {
         match self {
-            Source::GitHub => "https://api.github.com/repos/skuza-oss/vodka/releases",
+            Source::GitHub => "https://api.github.com/repos/eldavier888/vodka/releases",
             Source::Mirror => "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases",
         }
     }
@@ -306,6 +313,7 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
 pub fn check() -> Result<UpdateInfo> {
     match check_source(Source::GitHub) {
         Ok(info) => Ok(info),
+        Err(github) if !MIRROR => Err(github.context("Could not check for updates")),
         Err(github) => check_source(Source::Mirror).map_err(|mirror| {
             anyhow!("Could not check for updates. GitHub: {github:#}. git.gtahub.st: {mirror:#}")
         }),
@@ -775,7 +783,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         Ok(package) => package,
         // GitHub answered the check but the download failed: take the same
         // version from the mirror, verified against the mirror's checksums.
-        Err(github) if info.source == Source::GitHub.name() => {
+        Err(github) if MIRROR && info.source == Source::GitHub.name() => {
             let mirror = history::release(Source::Mirror, Some(&format!("v{}", info.latest_version))).map_err(|e| {
                 anyhow!("Download from GitHub failed ({github:#}); the mirror could not be reached either ({e:#})")
             })?;
