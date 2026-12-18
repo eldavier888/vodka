@@ -174,6 +174,9 @@ struct Summary {
     bytes: u64,
 }
 
+/// Committed versions kept before the current one of each container.
+const BACKUPS: usize = 3;
+
 /// VIctory's recovery rule: establish a readable version before pruning
 /// any older one. A broken newer directory keeps its number, not its priority.
 fn current(dir: &Path) -> std::io::Result<Option<Version>> {
@@ -196,7 +199,11 @@ fn current(dir: &Path) -> std::io::Result<Option<Version>> {
         let Some(layout::Manifest { name, display, blobs, blob_sizes }) = layout::complete_manifest(&path)? else {
             continue;
         };
-        for old in &committed[i + 1..] {
+        // Fork (plan item 60): the three complete versions before this one
+        // stay as backups (unchanged blobs are hard links, so they cost only
+        // what changed); older ones go. Deleting the newest `v<N>` folder
+        // brings back the one before.
+        for old in committed[i + 1..].iter().skip(BACKUPS) {
             let _ = std::fs::remove_dir_all(dir.join(format!("v{old}")));
         }
         return Ok(Some(Version { dir: path, highest, name, display, blobs, blob_sizes }));
@@ -707,6 +714,9 @@ mod legacy_tests {
         assert!(log.0.lock().unwrap().is_empty());
 
         fs::remove_file(dir.join("v2/0")).unwrap();
+        // The backup v1 would be read in its place (plan item 60): this
+        // checks a container with no readable version at all.
+        fs::remove_dir_all(dir.join("v1")).unwrap();
         for _ in 0..3 {
             assert!(containers(root).is_empty());
             assert_eq!(enumerate(), 0);
@@ -1667,6 +1677,22 @@ fn a_newer_version_with_a_torn_manifest_does_not_displace_the_last_complete_save
 /// that does not match, or was itself cut short, is skipped.
 #[cfg(test)]
 #[test]
+fn three_versions_before_the_current_one_are_kept() {
+    let root = std::env::temp_dir().join(format!("larp-save-backups-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dir = container_dir(&root, "slot");
+    for n in 1..=6u64 {
+        let data = format!("save {n}");
+        commit(&dir, n, "slot", "", &[("a", Source::Data(data.as_bytes()))]).unwrap();
+    }
+    let version = current(&dir).unwrap().unwrap();
+    assert!(version.dir.ends_with("v6"));
+    for n in 1..=6 {
+        assert_eq!(dir.join(format!("v{n}")).exists(), n >= 3, "v{n}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+#[test]
 fn the_blob_count_keeps_old_and_empty_saves_readable() {
     assert_eq!(
         manifest("s", "", &["ab"]),
@@ -1704,7 +1730,8 @@ fn the_blob_count_keeps_old_and_empty_saves_readable() {
     commit(&dir, 1, "empty", "", &[("a", Source::Data(b"first"))]).unwrap();
     commit(&dir, 2, "empty", "", &[]).unwrap();
     assert!(names(&dir, "empty").is_empty());
-    assert!(!dir.join("v1").exists());
+    // The version before is kept as a backup (plan item 60).
+    assert!(dir.join("v1").exists());
 
     // A count that does not match the manifest, or is cut short.
     for count in [&2_u32.to_le_bytes()[..], &[1, 0][..], &[][..]] {
