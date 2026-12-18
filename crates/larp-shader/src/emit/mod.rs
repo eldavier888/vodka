@@ -844,11 +844,14 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
 /// driver faults on it is not known), and on Intel cards under Windows, whose compiler reads
 /// a null pointer making such pipelines (larp #2246). `LARP_NO_LIVE_QUADS`: `1` on, `0` off.
 pub fn no_live_quads() -> bool {
-    match std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
-        Some("1") => true,
-        Some("0") => false,
-        _ => lower::host_is_amd() || lower::host_is_intel(),
-    }
+    // Read once per process: asked for each pixel program's kills.
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let asked = ASKED.get_or_init(|| match std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
+        Some("1") => Some(true),
+        Some("0") => Some(false),
+        _ => None,
+    });
+    asked.unwrap_or_else(|| lower::host_is_amd() || lower::host_is_intel())
 }
 
 /// [from larp #3535] `LARP_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
