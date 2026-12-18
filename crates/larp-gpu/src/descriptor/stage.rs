@@ -939,9 +939,20 @@ impl Hasher for KeyHasher {
     fn finish(&self) -> u64 {
         self.0
     }
+    /// Eight bytes a round (array and slice keys: `bundle_cache`, `byte_views`), not one; a short
+    /// tail is padded and tagged with its length so `[1]` and `[1, 0]` differ.
     fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(u64::from(b));
+        let mut words = bytes.chunks_exact(8);
+        for word in &mut words {
+            let mut b = [0u8; 8];
+            b.copy_from_slice(word);
+            self.write_u64(u64::from_le_bytes(b));
+        }
+        let tail = words.remainder();
+        if !tail.is_empty() {
+            let mut b = [0u8; 8];
+            b[..tail.len()].copy_from_slice(tail);
+            self.write_u64(u64::from_le_bytes(b) ^ ((tail.len() as u64) << 56));
         }
     }
     fn write_u64(&mut self, x: u64) {
@@ -2981,6 +2992,24 @@ pub(crate) fn line(frames: f64) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn key_hasher_words_and_tails() {
+        use std::hash::Hasher;
+        let hash = |bytes: &[u8]| {
+            let mut h = KeyHasher::default();
+            h.write(bytes);
+            h.finish()
+        };
+        // A short tail is told apart from the same bytes with zeros after them.
+        assert_ne!(hash(&[1]), hash(&[1, 0]));
+        assert_ne!(hash(&[1; 8]), hash(&[1; 9]));
+        assert_eq!(hash(&[7; 20]), hash(&[7; 20]));
+        // The same order of words as a slice of u64 hashed word by word.
+        let mut by_words = KeyHasher::default();
+        by_words.write_u64(0x0807_0605_0403_0201);
+        assert_eq!(hash(&[1, 2, 3, 4, 5, 6, 7, 8]), by_words.finish());
+    }
+
     use super::*;
 
     #[test]

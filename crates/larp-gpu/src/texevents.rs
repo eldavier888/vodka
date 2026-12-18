@@ -2013,7 +2013,15 @@ pub(crate) fn slot_written(handle: u64) {
 }
 
 /// A placed texture view the registry leaves at its 0x230 call, because a
+/// texture object lies at its address (counted). The count exists only in
+/// diagnostics builds; a release build does not look the address up at all
+/// (two global table locks per such view, on the title's threads).
+#[cfg(not(feature = "diagnostics"))]
+pub(crate) fn left(_view: &View) {}
+
+/// A placed texture view the registry leaves at its 0x230 call, because a
 /// texture object lies at its address (counted).
+#[cfg(feature = "diagnostics")]
 pub(crate) fn left(view: &View) {
     if let View::Placed(false, resource, desc) = view
         && resource[0] != BUFFER
