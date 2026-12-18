@@ -481,6 +481,7 @@ export const graphicsTabFields: string[] = [
   'vsync',
   'frame_rate',
   'gamma',
+  'exposure',
   'perfOverlay',
   'panel_scale',
   'perf_alerts',
