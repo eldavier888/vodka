@@ -108,6 +108,15 @@ the title is not named in this repository (AGENTS.md).
   (vodka-gtx10 b2376f44). Not taken: vodka-gtx10's tree-leaf replacement (ea34d03d, would also turn it
   back on for RTX), ray-query miss fix (vodka-rdna 18c57226, needs a hand-port on our rayquery.rs).
 
+- cloud-dev (Run 3, Dec 17-18; not on main until David plays it): upstream PR stack and
+  fork ports, every behaviour change off unless switched on: LARP_PSO_FIRST_BIND_LOCK,
+  LARP_FRAME_BATCH_RECOVERY, LARP_KIND_LOOKUP_GUARD, LARP_XMEM_SMALL_ARENA, LARP_DLSSG_OFF_HOLD,
+  LARP_AUDIO_ADAPTIVE, LARP_NEAR_UNWIND, LARP_MOUSE_BATCH, LARP_RR_SKIP_REFUSED, LARP_MIRROR_CURRENT,
+  LARP_RQ_MISS_GUARD, LARP_FENCE_PATHS, LARP_SKIP_CLWB (=1); LARP_RAIN_BARRIERS=0. Also: setup
+  block and 'session:' line in the log, LARP_BENCH, `vodka report`, three backup versions per save,
+  the one-time NVIDIA profile prompt (LARP_NVPROFILE_PROMPT=0), the updater on this repository,
+  and the GTX 10 lamp-shadow miss forms (pascal-lamp-shadows, experimental). The plan's log
+  (docs/vodka-cloud-plan, not in git) says per item what was done, left out, and why.
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
   (7 min, this PC's card). `--list` with `LARP_EMIT_DUMP=<folder>` writes every shader, to
