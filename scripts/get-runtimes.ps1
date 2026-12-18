@@ -190,10 +190,11 @@ function Save-UpstreamFile {
     param([string]$Uri, [string]$Path)
 
     if ($curl) {
-        & $curl.Source --location --fail --silent --show-error --retry 2 --proto '=https' --proto-redir '=https' --output $Path $Uri
+        # A stalled transfer (under 1 KB/s for a minute) ends instead of holding the build.
+        & $curl.Source --location --fail --silent --show-error --retry 2 --connect-timeout 30 --speed-limit 1024 --speed-time 60 --proto '=https' --proto-redir '=https' --output $Path $Uri
         if ($LASTEXITCODE -ne 0) { throw "Download failed for '$Uri' (curl exit $LASTEXITCODE)." }
     } else {
-        Invoke-WebRequest -Uri $Uri -OutFile $Path -UseBasicParsing
+        Invoke-WebRequest -Uri $Uri -OutFile $Path -UseBasicParsing -TimeoutSec 600
     }
 }
 
