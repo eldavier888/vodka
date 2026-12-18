@@ -118,6 +118,9 @@ fn runtimes() {
     if let Some(card) = cards::without_mesh_shaders(&names) {
         let copied = copy_if_changed(&shipped.join("d3d12.dll"), &patch)
             .and_then(|one| Ok(one | copy_folder(&shipped.join("meshemu"), &dest.join("meshemu"))?))
+            // The patch looks for its converter in tools\ beside itself (release
+            // zips carry both); without it a converted draw is never made.
+            .and_then(|one| Ok(one | copy_folder(&shipped.join("meshemu").join("tools"), &dest.join("tools"))?))
             .map_err(|e| e.to_string());
         report_change(&format!("mesh shader patch for {card}"), &dest, copied);
         light();
