@@ -553,7 +553,9 @@ pub const SETTINGS: &[Setting] = &[
         // target interval and the game timer's least step from it at
         // every apply.
         target: field(0x660, Kind::U32),
-        choices: &[c("20", 20.0), c("30", 30.0), c("40", 40.0), c("60", 60.0)],
+        // 45 and 50 (plan item 58): for a card that holds neither 40 nor 60
+        // evenly, and 50 Hz displays.
+        choices: &[c("20", 20.0), c("30", 30.0), c("40", 40.0), c("45", 45.0), c("50", 50.0), c("60", 60.0)],
         when: When::Now,
         env: Some("LARP_FRAME_RATE"),
     },
