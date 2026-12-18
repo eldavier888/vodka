@@ -1238,6 +1238,37 @@ fn retired_desc(resource: &ID3D12Resource) -> D3D12_RESOURCE_DESC {
 /// if none is.
 pub(crate) fn retire<T: 'static>(object: T) {
     let Some(object) = sweepfree::capture(object) else { return };
+    retire_captured(object);
+}
+
+/// [`retire`] of a batch (a list's dynamic slots given back): the objects a flight still runs
+/// over join the retired list under one lock, not one lock each; the others go as [`retire`]
+/// lets them go. Nothing is released earlier than `retire` would release it.
+pub(crate) fn retire_many<T: 'static>(objects: Vec<T>) {
+    let mut objects: Vec<T> = objects.into_iter().filter_map(sweepfree::capture).collect();
+    if objects.len() <= 1 {
+        if let Some(object) = objects.pop() {
+            retire_captured(object);
+        }
+        return;
+    }
+    let started = started();
+    if started > finished() {
+        let mut retired = RETIRED.lock().unwrap_or_else(|e| e.into_inner());
+        // As in `retire_captured`: checked again under the lock.
+        if started > finished() {
+            RETIREMENTS[1].fetch_add(objects.len() as u64, Ordering::Relaxed);
+            retired.extend(objects.into_iter().map(|object| (started, Retired(Box::new(object)))));
+            return;
+        }
+    }
+    for object in objects {
+        retire_captured(object);
+    }
+}
+
+/// [`retire`] after `sweepfree::capture` let the object go on.
+fn retire_captured<T: 'static>(object: T) {
     let started = started();
     if started > finished() {
         let mut retired = RETIRED.lock().unwrap_or_else(|e| e.into_inner());
