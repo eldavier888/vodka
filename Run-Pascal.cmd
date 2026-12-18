@@ -47,12 +47,11 @@ if not exist "%GAME_EXE%" (
 if "%LARP_RESOLUTION%"=="" set "LARP_RESOLUTION=1920x1080"
 
 rem --- runtimes beside the exe -------------------------------------
-rem  No D3D12\ folder ships with this package on purpose: without it the
-rem  layer asks Windows for its own D3D12Core.dll, which is what Pascal
-rem  cards need. Do NOT copy another build's Agility SDK (D3D12\) in; if
-rem  you do, set LARP_AGILITY=0 as well.
+rem  D3D12\ (the Agility SDK runtime) may be there or not: the layer asks
+rem  Windows for the version of the D3D12Core.dll it finds, or for Windows'
+rem  own without one. LARP_AGILITY=0 always takes Windows' own.
 if exist "%~dp0fsr\amd_fidelityfx_loader_dx12.dll" set "LARP_FSR_PATH=%~dp0fsr"
-if exist "%~dp0dlss\sl.interposer.dll" set "LARP_DLSS_PATH=%~dp0dlss"
+if exist "%~dp0dlss\nvngx_dlss.dll" set "LARP_DLSS_PATH=%~dp0dlss"
 if exist "%~dp0streamline\sl.interposer.dll" set "LARP_STREAMLINE_DIR=%~dp0streamline"
 
 rem --- picture -----------------------------------------------------
@@ -100,4 +99,11 @@ rem --- diagnostics -------------------------------------------------
 set "LARP_HITCH_MS=70"
 
 "%~dp0vodka.exe" run "%GAME_EXE%" --execute --console series-s
-exit /b %ERRORLEVEL%
+set "CODE=%ERRORLEVEL%"
+rem A crash or a refusal: keep the window, and the text above, open.
+if not "%CODE%"=="0" (
+    echo.
+    echo   vodka.exe ended with code %CODE%. The lines above say why.
+    pause
+)
+exit /b %CODE%
