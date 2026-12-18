@@ -56,6 +56,21 @@ fn string(buf: &[u16]) -> OsString {
     OsString::from_wide(&buf[..len])
 }
 
+/// The shell hands a link's target back with its long folder names, so a
+/// launcher started through an 8.3 short path (`C:\Users\RUNNER~1\...`)
+/// would not recognise its own shortcut. Only when the text differs and the
+/// file names agree is the file itself compared; nothing is resolved or run.
+fn same_path(stored: &Path, exe: &Path) -> bool {
+    if stored == exe {
+        return true;
+    }
+    let named_alike = match (stored.file_name(), exe.file_name()) {
+        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
+        _ => false,
+    };
+    named_alike && same_file::is_same_file(stored, exe).unwrap_or(false)
+}
+
 pub(crate) fn inspect(path: &Path, exe: &Path) -> Result<Option<Entry>> {
     inspect_file(&File::open(path)?, exe)
 }
@@ -83,7 +98,7 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
             link.GetArguments(&mut args)?;
             link.GetDescription(&mut description)?;
         }
-        if Path::new(&string(&target)) != exe {
+        if !same_path(Path::new(&string(&target)), exe) {
             return Ok(None);
         }
         let args = string(&args);
@@ -102,9 +117,12 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
             link.GetWorkingDirectory(&mut folder)?;
             link.GetIconLocation(&mut icon, &mut index)?;
             let flags = link.cast::<IShellLinkDataList>()?.GetFlags()?;
-            Ok((Path::new(&string(&icon)) == exe
+            let folder = string(&folder);
+            Ok((same_path(Path::new(&string(&icon)), exe)
                 && index == 0
-                && Some(Path::new(&string(&folder))) == exe.parent()
+                && exe.parent().is_some_and(|parent| {
+                    Path::new(&folder) == parent || same_file::is_same_file(&folder, parent).unwrap_or(false)
+                })
                 && link.GetHotkey()? == 0
                 && link.GetShowCmd()? == SW_SHOWNORMAL
                 && flags & SLDF_RUNAS_USER.0 as u32 == 0)
