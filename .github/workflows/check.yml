@@ -6,6 +6,13 @@ on:
       - '**/*.md'
       - '.github/ISSUE_TEMPLATE/**'
       - '.github/assets/**'
+  # This fork pushes straight to these (no pull requests): check them too.
+  push:
+    branches: [main, cloud-dev]
+    paths-ignore:
+      - '**/*.md'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/assets/**'
   workflow_dispatch:
 
 permissions:

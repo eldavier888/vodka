@@ -26,6 +26,33 @@ on:
       - '.github/workflows/linux.yml'
       - 'apps/larp/src/main.rs'
       - 'scripts/build-release.ps1'
+  # This fork pushes straight to these (no pull requests): check them too.
+  push:
+    branches: [main, cloud-dev]
+    paths:
+      - 'linux/**'
+      - 'launcher/**'
+      - 'crates/larp-game/src/settings.rs'
+      - 'crates/larp-gpu/src/retired_shaders.rs'
+      - 'crates/larp-hle/src/modules/xgamesave/layout.rs'
+      - 'shaders/replace/**'
+      - 'scripts/tests/build-release.ps1'
+      - 'scripts/publish-mirror.ps1'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.cargo/config.toml'
+      - 'crates/larp-core/**'
+      - 'crates/larp-formats/**'
+      - 'crates/larp-opus/**'
+      - 'crates/larp-deflate/**'
+      - 'third-party/opus-1.5.2/**'
+      - 'third-party/libdeflate-1.27/**'
+      - 'crates/larp-pipeline/**'
+      - 'crates/larp-tracy/**'
+      - '.github/workflows/linux.yml'
+      - 'apps/larp/src/main.rs'
+      - 'scripts/build-release.ps1'
   workflow_dispatch:
 
 permissions:
