@@ -545,7 +545,9 @@ fn tuning() -> &'static Tuning {
         let tuning = Tuning {
             priority: enabled("LARP_AUDIO_PRIORITY"),
             lead_ms,
-            adaptive: !lead_set && enabled("LARP_AUDIO_ADAPTIVE"),
+            // Fork: the raised look-ahead on slow frames (upstream PR #3195,
+            // on there) only with LARP_AUDIO_ADAPTIVE=1 until it is heard.
+            adaptive: !lead_set && larp_core::switch::on("LARP_AUDIO_ADAPTIVE"),
             current_lead_ms: AtomicU32::new(lead_ms),
             last_raise_ms: AtomicU64::new(0),
             started: Instant::now(),
