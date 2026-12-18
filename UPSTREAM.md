@@ -58,11 +58,14 @@ Rules of thumb:
 ## After merging
 
 1. `cargo check --release -p larp` (a full `scripts/build-release.ps1` also works).
-2. Bump the version in **all four** places together; the release script refuses a mismatch:
-   - `launcher/src-tauri/Cargo.toml`
+2. Bump the version in **all seven** places together (`launcher/tests/versions.test.mjs` fails on a
+   mismatch, on Linux too; the release script also refuses one):
+   - `launcher/src-tauri/Cargo.toml` and `launcher/src-tauri/Cargo.lock` (`larp-launcher`)
    - `launcher/src-tauri/tauri.conf.json`
    - `launcher/package.json`
    - `CHANGELOG.md` (`## x.y.z` heading)
+   - `apps/larp/Cargo.toml` and the root `Cargo.lock` (`larp`): `whats_new.rs` ties the notes to it
+   Every `whats-new/*.md` then starts with `## x.y.z` or `## x.y.z.<ours>`, the same in all languages.
 3. Build, test on the GTX 1080 Ti, and update the measured table in `README.md` if the numbers move.
 
 ## About the GitHub fork badge
