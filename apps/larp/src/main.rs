@@ -348,11 +348,16 @@ enum MeshPatch {
     InUse,
     /// There, but for another card: this one (or its `meshemu\` folder is missing).
     LeftOver(String),
+    /// Not there, and the main card (this one) has no mesh shaders.
+    Missing(String),
 }
 
 fn mesh_patch(beside: &std::path::Path) -> MeshPatch {
     if !beside.join("d3d12.dll").is_file() {
-        return MeshPatch::None;
+        return match larp_gpu::console::main_card() {
+            Some(card) if larp_gpu::console::without_mesh_shaders(&card) => MeshPatch::Missing(card),
+            _ => MeshPatch::None,
+        };
     }
     if !beside.join("meshemu").is_dir() {
         return MeshPatch::LeftOver("its meshemu folder is missing".into());
@@ -378,6 +383,12 @@ fn report_mesh_patch(patch: &MeshPatch, windows_d3d12: bool) {
             );
         }
         MeshPatch::InUse => tracing::info!("the GTX 10 patch (d3d12.dll + meshemu\\ beside vodka.exe) is in use, with its settings"),
+        MeshPatch::Missing(card) => tracing::warn!(
+            card = card.as_str(),
+            "this card has no mesh shaders and the GTX 10 patch (d3d12.dll + meshemu\\ beside vodka.exe) is not there: \
+             most of the world will not be drawn. Rebuild on this PC (the build puts it in place) or copy \
+             third-party\\meshemu\\ (d3d12.dll, meshemu\\) beside vodka.exe"
+        ),
         MeshPatch::None => {}
     }
 }
