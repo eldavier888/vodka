@@ -386,14 +386,17 @@ pub(crate) fn apply() {
             "NVIDIA driver profile: the shader heap setting was written for this program; the driver may have read \
              the profile before this, the next start has it for certain"
         ),
-        Outcome::Refused { why, needs_administrator: true } => tracing::warn!(
-            %setting,
-            bit = format_args!("{BIT:#010x}"),
-            why,
-            "NVIDIA driver profile: the shader heap setting is not set, and writing it needs administrator rights: \
-             run `larp nvprofile` as administrator once (the package's configure.cmd does, with one prompt), or set \
-             it by hand in this program's profile (NVIDIA Profile Inspector)"
-        ),
+        Outcome::Refused { why, needs_administrator: true } => {
+            tracing::warn!(
+                %setting,
+                bit = format_args!("{BIT:#010x}"),
+                why,
+                "NVIDIA driver profile: the shader heap setting is not set, and writing it needs administrator rights: \
+                 run `larp nvprofile` as administrator once (the package's configure.cmd does, with one prompt), or set \
+                 it by hand in this program's profile (NVIDIA Profile Inspector)"
+            );
+            ask_administrator();
+        }
         Outcome::Refused { why, needs_administrator: false } => tracing::warn!(
             %setting,
             bit = format_args!("{BIT:#010x}"),
@@ -402,6 +405,69 @@ pub(crate) fn apply() {
              profile (NVIDIA Profile Inspector)"
         ),
     }
+}
+
+/// A file beside the program that says the player said no to Windows' prompt
+/// for administrator rights ([`ask_administrator`]): never asked again.
+const DECLINED: &str = "nvprofile-declined.txt";
+
+/// Fork: where the setting needs administrator rights and no launcher's
+/// configure step ran, asks Windows once to run `<this program> nvprofile`
+/// as administrator (one prompt of Windows'; the game goes on meanwhile, the
+/// next start has the setting). A "no" is remembered ([`DECLINED`]);
+/// `LARP_NVPROFILE_PROMPT=0` never asks.
+fn ask_administrator() {
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+    use windows_sys::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    if std::env::var("LARP_NVPROFILE_PROMPT").is_ok_and(|v| matches!(v.trim(), "0" | "off")) {
+        return;
+    }
+    let Some(exe) = std::env::current_exe().ok() else { return };
+    let declined = exe.with_file_name(DECLINED);
+    if declined.exists() {
+        tracing::info!(file = %declined.display(), "NVIDIA driver profile: not asking for administrator rights again (the player said no once; delete the file to be asked)");
+        return;
+    }
+    let wide = |s: &std::ffi::OsStr| -> Vec<u16> {
+        use std::os::windows::ffi::OsStrExt;
+        s.encode_wide().chain([0]).collect()
+    };
+    let (verb, file, args) = (wide("runas".as_ref()), wide(exe.as_os_str()), wide("nvprofile".as_ref()));
+    // SAFETY: a zeroed plain-data description, then the fields it needs.
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = args.as_ptr();
+    info.nShow = SW_HIDE;
+    tracing::info!("NVIDIA driver profile: asking Windows for administrator rights to write the shader heap setting once (LARP_NVPROFILE_PROMPT=0 never asks)");
+    // SAFETY: the description and its strings live through the call.
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        // SAFETY: the calling thread's last error, right after the call.
+        let error = unsafe { GetLastError() };
+        if error == ERROR_CANCELLED {
+            let _ = std::fs::write(&declined, "The player said no to writing the NVIDIA shader heap setting as administrator.\r\nDelete this file to be asked again.\r\n");
+            tracing::info!("NVIDIA driver profile: the player said no; not asked again");
+        } else {
+            tracing::warn!(error, "NVIDIA driver profile: Windows could not start `nvprofile` as administrator");
+        }
+        return;
+    }
+    if info.hProcess.is_null() {
+        return;
+    }
+    let mut code = u32::MAX;
+    // SAFETY: the process handle ShellExecuteExW gave back, closed once.
+    unsafe {
+        if WaitForSingleObject(info.hProcess, 30_000) == WAIT_OBJECT_0 {
+            GetExitCodeProcess(info.hProcess, &mut code);
+        }
+        CloseHandle(info.hProcess);
+    }
+    tracing::info!(exit_code = code, "NVIDIA driver profile: `nvprofile` as administrator ended (0: set; the next start has it for certain)");
 }
 
 /// `larp nvprofile`: [`ensure`], said in one line on standard output. The
