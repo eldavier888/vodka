@@ -5,7 +5,8 @@ import test from 'node:test'
 // One version everywhere a release names it (UPSTREAM.md "After merging"; build-release.ps1 checks
 // part of this list on Windows only), and every whats-new file's newest entry built on it.
 const root = new URL('../../', import.meta.url)
-const read = path => readFileSync(new URL(path, root), 'utf8')
+// (Line ends as LF: a Windows checkout may give CRLF.)
+const read = path => readFileSync(new URL(path, root), 'utf8').replace(/\r\n/g, '\n')
 
 function lockVersion(path, name) {
   const lock = read(path)
