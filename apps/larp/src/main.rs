@@ -315,6 +315,9 @@ fn bundled_defaults() -> MeshPatch {
             // the address (two crashes on a GTX 1080 said only "removed"); hw:
             // recorded only, the work is sent as without it.
             ("LARP_D3D12_DRED", "hw"),
+            // Run-Pascal.cmd's tested value: a camera turn of 8 degrees or
+            // more in a frame shows the real frame, not a generated smear.
+            ("LARP_FG_TURN_RESET", "8"),
         ] {
             if unset(name) {
                 defaults.push((name, value.into(), "GTX 10 patch in use"));
