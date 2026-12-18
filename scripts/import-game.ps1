@@ -13,7 +13,9 @@ $exeName = 'game_scarlett_master.exe'
 
 if (-not $GameFolder) {
     if ((Test-Path $remember) -and -not $Force) {
-        $GameFolder = (Get-Content $remember -Raw).Trim()
+        # Saved as JSON (below); a file from before that holds the bare folder.
+        $saved = (Get-Content -LiteralPath $remember -Raw).Trim()
+        try { $GameFolder = ($saved | ConvertFrom-Json).folder } catch { $GameFolder = $saved }
         Write-Host ("Using the folder already imported: " + $GameFolder) -ForegroundColor Cyan
     } else {
         $GameFolder = (Read-Host 'Path to the game folder (the one holding game_scarlett_master.exe)').Trim('"')

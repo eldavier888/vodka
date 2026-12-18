@@ -28,9 +28,13 @@ if (Test-Path $proxy) {
 }
 
 # 3. the proxy beside vodka.exe looks for the converter in its own tools\ folder.
+#    (A source build puts it in meshemu\tools\ too; either is reported.)
 $converter = 'tools\meshemu-conv.exe'
+$alsoAt = 'meshemu\tools\meshemu-conv.exe'
 if (Test-Path -LiteralPath (Join-Path $root $converter) -PathType Leaf) {
     Pass "converter: $converter"
+} elseif (Test-Path -LiteralPath (Join-Path $root $alsoAt) -PathType Leaf) {
+    Fail ("converter only in " + $alsoAt) 'copy meshemu\tools\ to tools\ beside d3d12.dll (or rebuild: the build does it)'
 } else {
     Fail $converter 're-extract the release ZIP so tools\ is beside d3d12.dll'
 }
