@@ -2014,6 +2014,13 @@ static SL_PRESENTS: AtomicU64 = AtomicU64::new(0);
 const SL_OFF_HOLD: u32 = 3;
 static SL_OFF_LEFT: AtomicU32 = AtomicU32::new(0);
 
+/// Fork: the hold of upstream PR #2725 only with `LARP_DLSSG_OFF_HOLD=1`
+/// until it is played; none otherwise, as before.
+fn sl_off_hold() -> u32 {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| std::env::var("LARP_DLSSG_OFF_HOLD").is_ok_and(|v| matches!(v.trim(), "1" | "on"))) { SL_OFF_HOLD } else { 0 }
+}
+
 // Streamline reports the preceding present. Clear the old history on a
 // reset and discard the reset present itself when its count arrives.
 fn continuous_interval(skip_previous: &AtomicBool, reset: bool) -> bool {
@@ -2158,7 +2165,7 @@ fn streamline_frame(
         SL_PRESENTS.store(0, Relaxed);
         *earlier = None;
         if SL_WAS_ON.swap(false, Relaxed) {
-            SL_OFF_LEFT.store(SL_OFF_HOLD, Relaxed);
+            SL_OFF_LEFT.store(sl_off_hold(), Relaxed);
             tracing::info!(reason, "DLSS frame generation: paused for frame");
         }
         crate::streamline::dlssg(false, count);
@@ -2379,7 +2386,7 @@ fn streamline_frame(
         SKIP_PREVIOUS.store(true, Relaxed);
         let result = crate::streamline::dlssg_rearm(requested);
         if result.is_some() {
-            SL_OFF_LEFT.store(SL_OFF_HOLD, Relaxed);
+            SL_OFF_LEFT.store(sl_off_hold(), Relaxed);
         }
         // Only allow estimated presentations after a successful off call.
         REARM_GRACE.store(if result.is_some() { grace } else { 0 }, Relaxed);

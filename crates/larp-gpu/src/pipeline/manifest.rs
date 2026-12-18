@@ -234,6 +234,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Run-time only; no shader or blob changes.
     "LARP_KIND_LOOKUP_GUARD",
     "LARP_FRAME_BATCH_RECOVERY",
+    "LARP_DLSSG_OFF_HOLD",
     // CPU scheduling, audio, streaming and promoted-stage cache knobs.
     "LARP_DISABLE_ECOQOS",
     "LARP_PROMOTED_STAGE_CACHE",
