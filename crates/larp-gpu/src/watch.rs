@@ -4570,7 +4570,7 @@ mod own_read_tests {
     fn a_slot_outlives_its_thread_while_a_read_in_it_is_live() {
         // As when a thread's own destructor holds a read past the one that
         // frees its slot.
-        let at = BASE + 0x300_0000;
+        let at = BASE + 0x700_0000; // apart from every other test's bytes: they run at once
         let slot = take_own_slot().expect("a free slot");
         slot.at.store(at, SeqCst);
         slot.end.store(at + 64, SeqCst);
