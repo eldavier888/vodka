@@ -51,3 +51,17 @@ fn only_families_without_mesh_shaders_take_the_patch() {
         assert!(without_mesh_shaders(&names(&[card])).is_none(), "{card}");
     }
 }
+
+#[test]
+fn older_families_take_the_patch_but_not_beside_a_card_with_mesh_shaders() {
+    for card in ["NVIDIA GeForce GT 1030", "NVIDIA Quadro P4000", "NVIDIA GeForce MX250", "NVIDIA GeForce MX150"] {
+        assert!(without_mesh_shaders(&names(&[card])).is_some(), "{card}");
+    }
+    for card in ["NVIDIA GeForce MX450", "NVIDIA GeForce MX550", "NVIDIA RTX A4000", "NVIDIA Quadro RTX 5000"] {
+        assert!(without_mesh_shaders(&names(&[card])).is_none(), "{card}");
+    }
+    // A spare GTX 1080 beside the RTX that makes the device.
+    for main in ["NVIDIA GeForce RTX 5060", "AMD Radeon RX 7800 XT", "Intel(R) Arc(TM) B580 Graphics"] {
+        assert!(without_mesh_shaders(&names(&["NVIDIA GeForce GTX 1080", main])).is_none(), "{main}");
+    }
+}

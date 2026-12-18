@@ -59,10 +59,13 @@ pub fn main_card() -> Option<String> {
 }
 
 /// Whether a card of this name has no mesh shaders (GTX 9 / 10, TITAN X / Xp /
-/// V): the cards the GTX 10 patch (`d3d12.dll` + `meshemu\`) is for. The same
-/// families as `apps/larp/build_support/cards.rs` `without_mesh_shaders`.
+/// V, GT 1030, Quadro M / P, MX 100-300): the cards the GTX 10 patch
+/// (`d3d12.dll` + `meshemu\`) is for. The same families as
+/// `apps/larp/build_support/cards.rs` `lacks_mesh_shaders`.
 pub fn without_mesh_shaders(name: &str) -> bool {
-    ["GTX 10", "GTX 9", "TITAN X", "TITAN V"].iter().any(|family| name.contains(family))
+    ["GTX 10", "GTX 9", "TITAN X", "TITAN V", "GT 10", "Quadro M", "Quadro P", "MX1", "MX2", "MX3"]
+        .iter()
+        .any(|family| name.contains(family))
 }
 
 /// Loads Windows' own `d3d12.dll` (System32) before anything loads the one
