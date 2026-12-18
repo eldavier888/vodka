@@ -615,7 +615,7 @@ mod tests {
                 if p.bundle_raw {
                     assert!(p.views.is_empty());
                     let total_bundled = p.raw_tables.len() + p.bundled.len();
-                    assert!(total_bundled >= 2 && total_bundled <= MOST_BUNDLED);
+                    assert!((2..=MOST_BUNDLED).contains(&total_bundled));
                 } else {
                     assert!(p.raw_tables.len() + p.views.len() <= MOST_TABLES);
                     assert!(p.bundled.len() <= MOST_BUNDLED && p.bundled.len() != 1);

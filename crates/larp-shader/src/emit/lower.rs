@@ -12007,11 +12007,9 @@ impl<'a> Lower<'a> {
         }
 
         let mut out = BTreeMap::new();
-        let mut next_reg = 0u8;
-        for (place, shape, props1) in picked_raw.into_iter().chain(picked_tex) {
+        for (next_reg, (place, shape, props1)) in picked_raw.into_iter().chain(picked_tex).enumerate() {
             let encoded_shape = shape | if props1 == 0x405 { 0x80 } else { 0 };
-            out.insert(place, (next_reg, encoded_shape, props1));
-            next_reg += 1;
+            out.insert(place, (next_reg as u8, encoded_shape, props1));
         }
         out
     }

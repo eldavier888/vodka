@@ -186,20 +186,20 @@ impl Module {
                                 dynamic_uniform,
                                 &uses,
                                 &effects,
-                            )
-                                && best.as_ref().is_none_or(|(c, _)| stats.cost > *c) {
-                                    best = Some((
-                                        stats.cost,
-                                        Gate {
-                                            condition: cond,
-                                            take_true,
-                                            dynamic_uniform,
-                                            start,
-                                            end,
-                                            moved,
-                                        },
-                                    ));
-                                }
+                            ) && best.as_ref().is_none_or(|(c, _)| stats.cost > *c)
+                            {
+                                best = Some((
+                                    stats.cost,
+                                    Gate {
+                                        condition: cond,
+                                        take_true,
+                                        dynamic_uniform,
+                                        start,
+                                        end,
+                                        moved,
+                                    },
+                                ));
+                            }
                         }
                     }
                 }

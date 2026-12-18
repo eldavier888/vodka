@@ -914,7 +914,6 @@ impl Shader {
         let index = if !sampler && limit != 0 {
             let null = self.m.i32(limit);
             let i32t = self.t.i32;
-            
             self.op(block, "binary.i32", Attr::ReadNone, i32t, 40, &[index, null])
         } else if sampler {
             // A sampler heap has at most 2,048 samplers on any host: an
@@ -924,7 +923,6 @@ impl Shader {
             // heap smaller than 2,048 would need.
             let last = self.m.i32(2047);
             let i32t = self.t.i32;
-            
             self.op(block, "binary.i32", Attr::ReadNone, i32t, 40, &[index, last])
         } else {
             index
