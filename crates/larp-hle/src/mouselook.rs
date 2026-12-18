@@ -537,7 +537,12 @@ unsafe extern "system" fn raw_wndproc(
     if msg == WM_INPUT && CAPTURED.load(Ordering::Relaxed) {
         let mut batch = MouseBatch::default();
         read_raw_message(&mut batch, lparam);
-        drain_raw_buffer(&mut batch);
+        // Upstream PR #2714: the packets queued behind this one in the same
+        // wake-up. Fork: only with LARP_MOUSE_BATCH=1 until it is felt; off,
+        // one packet a message, as before.
+        if mouse_batch() {
+            drain_raw_buffer(&mut batch);
+        }
         batch.apply();
     }
     // SAFETY: Win32 requires DefWindowProcW on WM_INPUT so the system frees the input buffer.
@@ -805,6 +810,13 @@ fn register_raw(hwnd: *mut std::ffi::c_void) {
     } else {
         tracing::info!("mouse aiming: raw mouse input registered on the game window");
     }
+}
+
+/// `LARP_MOUSE_BATCH=1`: each wake-up also drains the raw packets queued
+/// behind its message (upstream PR #2714). Read once.
+fn mouse_batch() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| larp_core::switch::on("LARP_MOUSE_BATCH"))
 }
 
 /// Relative mouse motion summed over one or more raw packets, applied to the
