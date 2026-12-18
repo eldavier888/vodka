@@ -410,7 +410,13 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();
-    larp_gpu::pipeline::install_mirror_resolve(include_bytes!(concat!(env!("OUT_DIR"), "/mirror_current.dxil")));
+    // Upstream PR #3271 (mirrors that turn lit shadow detail black, #2696,
+    // #2862): a current-frame resolve for one mirror program. Fork: only with
+    // LARP_MIRROR_CURRENT=1 until it is seen in a mirror.
+    if larp_core::switch::on("LARP_MIRROR_CURRENT") {
+        larp_gpu::pipeline::install_mirror_resolve(include_bytes!(concat!(env!("OUT_DIR"), "/mirror_current.dxil")));
+        tracing::info!("mirrors: current-frame resolve for 77f4be0b85760239 (LARP_MIRROR_CURRENT)");
+    }
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {
         fn drop(&mut self) {
