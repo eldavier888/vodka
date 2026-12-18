@@ -905,7 +905,8 @@ static FIRST_BIND_LOCKS: [Mutex<()>; FIRST_BIND_STRIPES] =
 
 fn first_bind_lock_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_first_bind_lock(std::env::var("LARP_PSO_FIRST_BIND_LOCK").ok().as_deref()))
+    // The unit tests check the lock itself; the switch is parsed apart.
+    cfg!(test) || *ON.get_or_init(|| parse_first_bind_lock(std::env::var("LARP_PSO_FIRST_BIND_LOCK").ok().as_deref()))
 }
 
 /// Fork: off unless the variable is `1`, `on`, `true` or `yes` (upstream PR
