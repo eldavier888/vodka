@@ -351,6 +351,27 @@ pub(crate) struct Pressure {
     refused_level: u32,
 }
 
+/// Fork: whether a full pool holds only the levels refusals raised (upstream
+/// PR #2669: near textures thinned by the card alone come back), with
+/// `LARP_NEAR_UNWIND=1`; off, a full pool holds every level, as before. A
+/// test picks the rule for its own thread ([`TEST_UNWIND`]).
+fn near_unwinds() -> bool {
+    #[cfg(test)]
+    {
+        TEST_UNWIND.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var("LARP_NEAR_UNWIND").is_ok_and(|v| matches!(v.trim(), "1" | "on")))
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_UNWIND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// One frame's figures for [`Pressure::step`].
 /// (LarpCity PR #5691.)
 #[derive(Debug, Clone, Copy)]
@@ -416,7 +437,7 @@ impl Pressure {
             return None;
         }
         self.hot = 0;
-        let full_holds = s.pool_milli >= 900 && self.level <= self.refused_level.max(CARD_OVER_MOST);
+        let full_holds = s.pool_milli >= 900 && (!near_unwinds() || self.level <= self.refused_level.max(CARD_OVER_MOST));
         if full_holds || self.level == floor {
             self.calm = 0;
             return None;
@@ -1190,6 +1211,7 @@ mod tests {
     fn card_only_near_band_thinning_unwinds_with_a_full_pool() {
         // #2503: a scope zoom pushes the card past its budget; afterwards the
         // title's pool stays full but takes what it asks for.
+        super::TEST_UNWIND.with(|on| on.set(true));
         let mut p = Pressure::default();
         let over = Sample { card_floor: MOST_PRESSURE, ..CALM };
         assert_eq!(run(&mut p, over, RAISE_FRAMES * MOST_PRESSURE), [1, 2, 3, 4]);

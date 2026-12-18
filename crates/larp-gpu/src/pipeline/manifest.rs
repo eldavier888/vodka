@@ -235,6 +235,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_KIND_LOOKUP_GUARD",
     "LARP_FRAME_BATCH_RECOVERY",
     "LARP_DLSSG_OFF_HOLD",
+    "LARP_NEAR_UNWIND",
     // CPU scheduling, audio, streaming and promoted-stage cache knobs.
     "LARP_DISABLE_ECOQOS",
     "LARP_PROMOTED_STAGE_CACHE",
