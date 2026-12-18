@@ -928,6 +928,9 @@ struct Pipeline {
     quad: OnceLock<Arc<make::Pending>>,
     /// One of the ray-tracing structure builder's ([`of_builder`]): never made nor run.
     builder: bool,
+    /// The shader the run's fixed skip lists name, by index (plan item 65):
+    /// worked out at its first draw, not at every one ([`skipped_in`]).
+    fixed_skip: OnceLock<Option<usize>>,
 }
 const _: () = assert!(offset_of!(Pipeline, packet) == 0x10);
 
@@ -1044,7 +1047,9 @@ pub(crate) fn set_live_skips(value: &str) {
     tracing::info!(n, "pipelines skipped live (skip= in LARP_AMBIENT_LIVE): updated");
 }
 
-fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
+/// The shader of `shaders` the run's fixed lists skip (`LARP_SKIP_PIPELINES`,
+/// `LARP_LEAVE_OUT`, the GTX 10 hang list): fixed for the run.
+fn fixed_skip(shaders: &[Arc<Shader>]) -> Option<usize> {
     static HASHES: OnceLock<Vec<String>> = OnceLock::new();
     let hashes = HASHES.get_or_init(|| {
         let value = std::env::var("LARP_SKIP_PIPELINES").unwrap_or_default();
@@ -1061,15 +1066,36 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
     });
     if !hashes.is_empty()
         && !shaders.iter().any(|shader| shader.cull)
-        && let Some(shader) = shaders.iter().find(|shader| hashes.contains(&shader.hash))
+        && let Some(i) = shaders.iter().position(|shader| hashes.contains(&shader.hash))
     {
-        return Some(shader.hash.as_str());
+        return Some(i);
     }
     // Pack GTX10: the compute programs that hang a GTX 10 card under the mesh
     // shader patch (TEX LAYOUT, DEVICE_HUNG); `LARP_PASCAL_HANGS=1` keeps them.
-    if let Some(shader) = shaders.iter().find(|shader| crate::meshemu::pascal_left_out(&shader.hash)) {
-        return Some(shader.hash.as_str());
+    shaders.iter().position(|shader| crate::meshemu::pascal_left_out(&shader.hash))
+}
+
+/// The shader of a title pipeline that makes it skipped: the fixed lists'
+/// (once per pipeline), else the live list's (`skip=` in `LARP_AMBIENT_LIVE`).
+fn skipped_in(p: &Pipeline) -> Option<&str> {
+    let shaders = &p.shaders;
+    match *p.fixed_skip.get_or_init(|| fixed_skip(shaders)) {
+        Some(i) => Some(shaders[i].hash.as_str()),
+        None => live_skip(shaders),
     }
+}
+
+/// [`skipped_in`] for shaders without their title pipeline (a pipeline
+/// queued to be made: once each), working the fixed lists out again.
+fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
+    match fixed_skip(shaders) {
+        Some(i) => Some(shaders[i].hash.as_str()),
+        None => live_skip(shaders),
+    }
+}
+
+/// The shader of `shaders` the live list skips (`skip=` in `LARP_AMBIENT_LIVE`).
+fn live_skip(shaders: &[Arc<Shader>]) -> Option<&str> {
     if LIVE_SKIPS_ON.load(std::sync::atomic::Ordering::Relaxed) {
         let live = LIVE_SKIPS.read().unwrap_or_else(|e| e.into_inner());
         return shaders.iter().find(|shader| live.contains(&shader.hash)).map(|shader| shader.hash.as_str());
@@ -1078,7 +1104,7 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
 }
 
 pub(crate) fn is_skipped(this: This) -> bool {
-    !this.is_null() && skipped_shader(&pipeline(this).shaders).is_some()
+    !this.is_null() && skipped_in(pipeline(this)).is_some()
 }
 
 /// Counts a draw or dispatch of `this` intentionally skipped or dropped
@@ -1089,7 +1115,7 @@ pub(crate) fn note_drop(this: This) {
         Some("no pipeline set".to_owned())
     } else {
         let p = pipeline(this);
-        skipped_shader(&p.shaders)
+        skipped_in(p)
             .map(|hash| format!("skipped shader {hash}"))
             .or_else(|| {
                 let why = make::missing(&p.host);
@@ -1184,6 +1210,7 @@ fn hand_out(
         builder,
         shaders,
         bound: std::sync::atomic::AtomicBool::new(false),
+        fixed_skip: OnceLock::new(),
     });
     object::hand_out(PIPELINE, pipeline, iid, &PIPELINE_IIDS, out)
 }
