@@ -939,9 +939,19 @@ impl Hasher for KeyHasher {
     fn finish(&self) -> u64 {
         self.0
     }
+    // Eight bytes a round (plan item 66): slice keys of 32-48 bytes (promoted
+    // bundles, byte views) took a round a byte. The tail is padded and
+    // tagged with its length, so keys of different lengths stay apart.
     fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(u64::from(b));
+        let mut words = bytes.chunks_exact(8);
+        for word in &mut words {
+            self.write_u64(u64::from_le_bytes(word.try_into().unwrap_or([0; 8])));
+        }
+        let tail = words.remainder();
+        if !tail.is_empty() {
+            let mut last = [0u8; 8];
+            last[..tail.len()].copy_from_slice(tail);
+            self.write_u64(u64::from_le_bytes(last) ^ ((tail.len() as u64) << 59));
         }
     }
     fn write_u64(&mut self, x: u64) {
