@@ -1945,14 +1945,22 @@ pub(crate) fn note_hitch_us(slot: usize, us: u64) {
 }
 
 fn hitch_threshold_us() -> u64 {
-    static THRESH: OnceLock<u64> = OnceLock::new();
-    *THRESH.get_or_init(|| {
-        std::env::var("LARP_HITCH_MS")
-            .ok()
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .unwrap_or(65)
-            .saturating_mul(1000)
-    })
+    static THRESH: OnceLock<Option<u64>> = OnceLock::new();
+    let named = *THRESH.get_or_init(|| {
+        std::env::var("LARP_HITCH_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).map(|ms| ms.saturating_mul(1000))
+    });
+    // Fork (plan item 49): unset, the threshold follows the run's own frames
+    // ([`relative_hitch_us`]), so a card at 20 fps does not log every frame.
+    named.unwrap_or_else(|| RELATIVE_HITCH_US.load(Ordering::Relaxed))
+}
+
+/// The hitch threshold when `LARP_HITCH_MS` is unset: 2.5 times the median
+/// time between presents of the last report interval, never under 65 ms.
+static RELATIVE_HITCH_US: AtomicU64 = AtomicU64::new(HITCH_FLOOR_US);
+const HITCH_FLOOR_US: u64 = 65_000;
+
+fn relative_hitch_us(median_us: u32) -> u64 {
+    (u64::from(median_us) * 5 / 2).max(HITCH_FLOOR_US)
 }
 
 /// Called first by each of the layer's frame threads: the relay, its
@@ -16510,6 +16518,7 @@ impl Meter {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
             times.sort_unstable();
             steps.sort_unstable();
+            RELATIVE_HITCH_US.store(relative_hitch_us(times[times.len() / 2]), Ordering::Relaxed);
             let at = |sorted: &[u32], share: f64| {
                 f64::from(sorted[((sorted.len() - 1) as f64 * share).round() as usize]) / 1e3
             };
@@ -20775,7 +20784,16 @@ mod removal_report_tests {
 
 #[cfg(test)]
 mod bench_tests {
-    use super::{bench_parse, iso_utc};
+    use super::{bench_parse, iso_utc, relative_hitch_us};
+
+    #[test]
+    fn the_relative_hitch_threshold_follows_slow_runs_only() {
+        // 144 fps and 60 fps: the 65 ms floor.
+        assert_eq!(relative_hitch_us(6_944), 65_000);
+        assert_eq!(relative_hitch_us(16_667), 65_000);
+        // A card at about 20 fps: 2.5 frames.
+        assert_eq!(relative_hitch_us(50_000), 125_000);
+    }
 
     #[test]
     fn bench_takes_warm_up_seconds_and_an_optional_tag() {
