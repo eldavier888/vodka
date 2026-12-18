@@ -16339,6 +16339,117 @@ fn frame_times_out(times: &[u32]) {
 static SESSION_FRAMES: std::sync::LazyLock<Mutex<larp_core::frame_stats::FrameStats>> =
     std::sync::LazyLock::new(|| Mutex::new(larp_core::frame_stats::FrameStats::default()));
 
+/// `LARP_BENCH=<warm-up s>,<seconds>[,<tag>]` (plan item 47): after the
+/// warm-up, the next `<seconds>` of times between presents become one JSON
+/// file in `bench\` beside the program, with the fields `scripts\bench.ps1
+/// -Compare` reads (`-Root` the program's folder). Once a run.
+struct Bench {
+    warmup: std::time::Duration,
+    seconds: u32,
+    tag: String,
+    since: std::time::Instant,
+    started: Option<(std::time::SystemTime, std::time::Instant, u64)>,
+    frames: larp_core::frame_stats::FrameStats,
+    done: bool,
+}
+
+fn bench_parse(text: &str) -> Option<(u32, u32, String)> {
+    let mut parts = text.split(',').map(str::trim);
+    let warmup = parts.next()?.parse().ok()?;
+    let seconds = parts.next()?.parse().ok().filter(|&s| s > 0)?;
+    let tag = parts.next().filter(|t| !t.is_empty()).unwrap_or("run");
+    let tag = tag.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect::<String>();
+    Some((warmup, seconds, if tag.is_empty() { "run".into() } else { tag }))
+}
+
+static BENCH: std::sync::LazyLock<Mutex<Option<Bench>>> = std::sync::LazyLock::new(|| Mutex::new(bench_from_env()));
+
+fn bench_from_env() -> Option<Bench> {
+    let asked = std::env::var("LARP_BENCH").ok()?;
+    let Some((warmup, seconds, tag)) = bench_parse(&asked) else {
+        tracing::warn!(asked, "LARP_BENCH: expects <warm-up seconds>,<seconds>[,<tag>]; no benchmark");
+        return None;
+    };
+    tracing::info!(warmup, seconds, tag, "LARP_BENCH: a benchmark of {seconds} s after {warmup} s of warm-up");
+    Some(Bench {
+        warmup: std::time::Duration::from_secs(u64::from(warmup)),
+        seconds,
+        tag,
+        since: std::time::Instant::now(),
+        started: None,
+        frames: larp_core::frame_stats::FrameStats::default(),
+        done: false,
+    })
+}
+fn bench_frames(times: &[u32]) {
+    let mut guard = BENCH.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(b) = guard.as_mut().filter(|b| !b.done) else { return };
+    let now = std::time::Instant::now();
+    if now.duration_since(b.since) < b.warmup {
+        return;
+    }
+    let (_, at, _) = *b.started.get_or_insert((std::time::SystemTime::now(), now, crate::draw::drawn()));
+    b.frames.add(times, 0);
+    if now.duration_since(at).as_secs() < u64::from(b.seconds) {
+        return;
+    }
+    b.done = true;
+    bench_write(b);
+}
+
+/// A UTC time as ISO 8601 (`2026-12-18T05:07:30Z`), without a date library.
+fn iso_utc(t: std::time::SystemTime) -> (String, String) {
+    let secs = t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    let (days, rest) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+    // Howard Hinnant's civil_from_days.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    let (h, m, s) = (rest / 3600, rest / 60 % 60, rest % 60);
+    (
+        format!("{year:04}-{month:02}-{day:02}T{h:02}:{m:02}:{s:02}Z"),
+        format!("{year:04}{month:02}{day:02}-{h:02}{m:02}{s:02}"),
+    )
+}
+
+fn bench_write(b: &Bench) {
+    let Some(s) = b.frames.summary() else { return };
+    let Some((wall, _, drawn_at)) = b.started else { return };
+    let draws = (crate::draw::drawn().saturating_sub(drawn_at) as f64 / s.frames as f64).round();
+    let (iso, stamp) = iso_utc(wall);
+    let json = format!(
+        "{{\n  \"tag\": \"{tag}\",\n  \"started\": \"{iso}\",\n  \"seconds\": {secs},\n  \"frames\": {frames},\n  \
+         \"baseFps\": {base:.1},\n  \"p50ms\": {p50:.1},\n  \"p95ms\": {p95:.1},\n  \"p99ms\": {p99:.1},\n  \
+         \"onePercentLow\": {low:.1},\n  \"maxMs\": {max:.1},\n  \"prepMs\": 0,\n  \"gpuWaitMs\": 0,\n  \"gpuMs\": 0,\n  \
+         \"draws\": {draws},\n  \"drawsMin\": {draws},\n  \"drawsMax\": {draws},\n  \"log\": \"LARP_BENCH\"\n}}\n",
+        tag = b.tag,
+        secs = b.seconds,
+        frames = s.frames,
+        base = 1e3 / s.median_ms,
+        p50 = s.median_ms,
+        p95 = s.p95_ms,
+        p99 = s.p99_ms,
+        low = s.low_1_fps,
+        max = s.longest_ms,
+    );
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("bench"))) else { return };
+    let file = dir.join(format!("{stamp}-{}.json", b.tag));
+    match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, json)) {
+        Ok(()) => tracing::info!(
+            file = %file.display(),
+            "LARP_BENCH: {} frames, median {:.1} ms ({:.1} fps), 95th {:.1}, 99th {:.1}, 1% low {:.1} fps; compare with scripts\\bench.ps1 -Root <this folder> -Compare <tag>,<tag>",
+            s.frames, s.median_ms, 1e3 / s.median_ms, s.p95_ms, s.p99_ms, s.low_1_fps
+        ),
+        Err(e) => tracing::warn!(file = %file.display(), error = %e, "LARP_BENCH: the result could not be written"),
+    }
+}
+
 /// One line for the whole session, when the title ends: average frame rate,
 /// the times between presents at their percentiles, 1% and 0.1% lows, and the
 /// frames at or over the hitch threshold (`LARP_HITCH_MS`).
@@ -16394,6 +16505,7 @@ impl Meter {
         let mut times = std::mem::take(&mut self.intervals);
         frame_times_out(&times);
         SESSION_FRAMES.lock().unwrap_or_else(|e| e.into_inner()).add(&times, u32::try_from(hitch_threshold_us()).unwrap_or(u32::MAX));
+        bench_frames(&times);
         if times.len() >= 2 {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
             times.sort_unstable();
@@ -20658,5 +20770,29 @@ mod removal_report_tests {
         assert_eq!(plane_range(partial, shape), Some(partial));
         assert_eq!(plane_range(crate::barriers::WHOLE, shape), Some([0, 4, 0, 3, 0, 2]));
         assert_eq!(plane_range([3, 2, 0, 1, 0, 1], shape), None);
+    }
+}
+
+#[cfg(test)]
+mod bench_tests {
+    use super::{bench_parse, iso_utc};
+
+    #[test]
+    fn bench_takes_warm_up_seconds_and_an_optional_tag() {
+        assert_eq!(bench_parse("20,45"), Some((20, 45, "run".into())));
+        assert_eq!(bench_parse(" 10 , 60 , fsr09 "), Some((10, 60, "fsr09".into())));
+        assert_eq!(bench_parse("0,30,a b/c"), Some((0, 30, "abc".into())));
+        assert_eq!(bench_parse("20"), None);
+        assert_eq!(bench_parse("20,0"), None);
+        assert_eq!(bench_parse("x,45"), None);
+    }
+
+    #[test]
+    fn utc_times_are_iso() {
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_797_570_450);
+        assert_eq!(iso_utc(at), ("2026-12-18T05:07:30Z".into(), "20261218-050730".into()));
+        assert_eq!(iso_utc(std::time::UNIX_EPOCH).0, "1970-01-01T00:00:00Z");
+        let leap = std::time::UNIX_EPOCH + std::time::Duration::from_secs(951_782_400);
+        assert_eq!(iso_utc(leap).0, "2000-02-29T00:00:00Z");
     }
 }
