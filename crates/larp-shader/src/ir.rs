@@ -2222,7 +2222,8 @@ fn effects(
         what: name,
     };
     let mask = |code: u8| (0..lanes).map(move |i| Reg::S(code + i));
-    let (mut r, mut w) = (Vec::new(), Vec::new());
+    // Most instructions read and write a few dwords: room for them up front, not growth each time.
+    let (mut r, mut w) = (Vec::with_capacity(8), Vec::with_capacity(4));
     // `build` writes parked codes only into the scalar ALU moves `unspill` makes.
     let allow_parked = matches!(fields, Fields::Sop { .. });
     let regs = |op: &Operand, out: &mut Vec<Reg>| {
@@ -2477,12 +2478,16 @@ fn effects(
     if vector {
         r.extend(mask(EXEC));
     }
-    let mut seen = Vec::with_capacity(r.len());
-    r.retain(|reg| {
-        let new = !seen.contains(reg);
-        seen.push(*reg);
-        new
-    });
+    // Each register once, first reads first, in place (no second list).
+    let mut kept = 0;
+    for i in 0..r.len() {
+        let reg = r[i];
+        if !r[..kept].contains(&reg) {
+            r[kept] = reg;
+            kept += 1;
+        }
+    }
+    r.truncate(kept);
     Ok(Some((r, w)))
 }
 

@@ -301,7 +301,8 @@ impl Module {
             }
             changes += 1;
         }
-        if std::env::var("LARP_LOOP_SHAPE_DEMOTE").is_ok_and(|v| v == "1") {
+        static DEMOTE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if *DEMOTE.get_or_init(|| std::env::var("LARP_LOOP_SHAPE_DEMOTE").is_ok_and(|v| v == "1")) {
             changes += self.demote_phis();
         }
         changes
