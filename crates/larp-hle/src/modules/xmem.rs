@@ -426,14 +426,15 @@ mod slots {
     /// The words `LARP_XMEM_SMALL_ARENA` takes.
     pub(super) const WORDS: [&str; 8] = ["0", "off", "false", "no", "1", "on", "true", "yes"];
 
-    /// Whether small blocks take places in arenas: yes unless
-    /// `LARP_XMEM_SMALL_ARENA` is an off word. Read once.
+    /// Whether small blocks take places in arenas: fork, only when
+    /// `LARP_XMEM_SMALL_ARENA` is an on word (upstream PR #3089 has them on
+    /// unless turned off; untried here). Read once.
     pub(super) fn on() -> bool {
         static ON: OnceLock<bool> = OnceLock::new();
         *ON.get_or_init(|| {
             let on = on_for(larp_core::switch::word("LARP_XMEM_SMALL_ARENA", &WORDS));
-            if !on {
-                tracing::info!("xmem small blocks: arenas off (LARP_XMEM_SMALL_ARENA), each block is a reservation of its own");
+            if on {
+                tracing::info!("xmem small blocks: arenas on (LARP_XMEM_SMALL_ARENA)");
             }
             on
         })
@@ -442,7 +443,7 @@ mod slots {
     /// [`on`] for the word the variable holds, `None` when it is unset,
     /// empty or no switch word.
     pub(super) fn on_for(word: Option<&str>) -> bool {
-        !matches!(word, Some("0" | "off" | "false" | "no"))
+        matches!(word, Some("1" | "on" | "true" | "yes"))
     }
 
     const HANDED: usize = 0;
@@ -2713,14 +2714,14 @@ mod small_block_tests {
     }
 
     #[test]
-    fn the_switch_turns_the_arenas_off_only_for_an_off_word() {
+    fn the_arenas_are_on_only_for_an_on_word() {
         use std::ffi::OsStr;
         let said = |value: &str| larp_core::switch::word_in("LARP_XMEM_SMALL_ARENA", Some(OsStr::new(value)), &slots::WORDS);
-        assert!(slots::on_for(None));
-        assert!(slots::on_for(said("")));
+        assert!(!slots::on_for(None));
+        assert!(!slots::on_for(said("")));
         assert!(slots::on_for(said("1")));
         assert!(slots::on_for(said("yes")));
-        assert!(slots::on_for(said("maybe")));
+        assert!(!slots::on_for(said("maybe")));
         assert!(!slots::on_for(said("0")));
         assert!(!slots::on_for(said(" OFF ")));
         assert!(!slots::on_for(said("false")));
