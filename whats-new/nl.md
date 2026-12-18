@@ -1,5 +1,9 @@
 # Wat is er nieuw
 
+## 0.7.6.7
+
+- Overgestapt van een GTX 9 of 10 naar een nieuwere kaart: de oude GTX 10-patch die nog in de map staat, wordt nu samen met zijn instellingen genegeerd, in plaats van de nieuwe kaart te vertragen of te verstoren. Het logboek meldt het; je kunt d3d12.dll en de map meshemu verwijderen. Experimenteel.
+
 ## 0.7.6.6
 
 - GTX 9- en 10-kaarten: zand wordt van dichtbij weer getekend. Experimenteel.

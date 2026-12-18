@@ -1,5 +1,9 @@
 # Co nowego
 
+## 0.7.6.7
+
+- Po przejściu z GTX 9 lub 10 na nowszą kartę: stara łatka GTX 10 pozostawiona w folderze jest teraz pomijana razem z jej ustawieniami, zamiast spowalniać lub psuć nową kartę. Dziennik o tym informuje; można usunąć d3d12.dll i folder meshemu. Eksperymentalne.
+
 ## 0.7.6.6
 
 - Karty GTX 9 i 10: piasek z bliska znów jest rysowany. Eksperymentalne.

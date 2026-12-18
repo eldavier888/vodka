@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.7
+
+- Se pasaches dunha GTX 9 ou 10 a unha tarxeta máis nova: o parche antigo da GTX 10 que quedaba no cartafol agora ignórase, xunto coa súa configuración, en vez de ralentizar ou estragar a tarxeta nova. O rexistro dío; podes borrar d3d12.dll e o cartafol meshemu. Experimental.
+
 ## 0.7.6.6
 
 - Tarxetas GTX 9 e 10: a area volve verse de preto. Experimental.

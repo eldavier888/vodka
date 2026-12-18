@@ -1,5 +1,9 @@
 # Novetats
 
+## 0.7.6.7
+
+- Si has passat d'una GTX 9 o 10 a una targeta més nova: el pedaç antic de la GTX 10 que quedava a la carpeta ara s'ignora, amb la seva configuració, en lloc d'alentir o espatllar la targeta nova. El registre ho diu; pots esborrar d3d12.dll i la carpeta meshemu. Experimental.
+
 ## 0.7.6.6
 
 - Targetes GTX 9 i 10: la sorra torna a veure's de prop. Experimental.

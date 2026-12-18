@@ -1,5 +1,9 @@
 # Neuigkeiten
 
+## 0.7.6.7
+
+- Von einer GTX 9 oder 10 auf eine neuere Karte gewechselt: Der alte GTX-10-Patch, der noch im Ordner liegt, wird jetzt samt seinen Einstellungen ignoriert, statt die neue Karte auszubremsen oder zu stören. Das Protokoll sagt es; d3d12.dll und der Ordner meshemu können gelöscht werden. Experimentell.
+
 ## 0.7.6.6
 
 - GTX-9- und GTX-10-Karten: Sand wird aus der Nähe wieder gezeichnet. Experimentell.

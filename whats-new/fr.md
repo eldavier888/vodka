@@ -1,5 +1,9 @@
 # Nouveautés
 
+## 0.7.6.7
+
+- Passage d'une GTX 9 ou 10 à une carte plus récente : l'ancien correctif GTX 10 resté dans le dossier est désormais ignoré, avec ses réglages, au lieu de ralentir ou de dérégler la nouvelle carte. Le journal l'indique ; vous pouvez supprimer d3d12.dll et le dossier meshemu. Expérimental.
+
 ## 0.7.6.6
 
 - Cartes GTX 9 et 10 : le sable s'affiche de nouveau quand on le voit de près. Expérimental.

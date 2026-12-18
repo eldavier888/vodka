@@ -1,5 +1,9 @@
 # Yenilikler
 
+## 0.7.6.7
+
+- GTX 9 veya 10'dan daha yeni bir karta geçtiyseniz: klasörde kalan eski GTX 10 yaması artık ayarlarıyla birlikte yok sayılıyor; yeni kartı yavaşlatmıyor veya bozmuyor. Günlük bunu söyler; d3d12.dll dosyasını ve meshemu klasörünü silebilirsiniz. Deneysel.
+
 ## 0.7.6.6
 
 - GTX 9 ve 10 kartlar: kum yakından yeniden çiziliyor. Deneysel.

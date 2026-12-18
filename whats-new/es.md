@@ -1,5 +1,9 @@
 # Novedades
 
+## 0.7.6.7
+
+- Si pasaste de una GTX 9 o 10 a una tarjeta más nueva: el parche antiguo de la GTX 10 que quedaba en la carpeta ahora se ignora, junto con sus ajustes, en lugar de ralentizar o estropear la tarjeta nueva. El registro lo indica; puedes borrar d3d12.dll y la carpeta meshemu. Experimental.
+
 ## 0.7.6.6
 
 - Tarjetas GTX 9 y 10: la arena vuelve a verse de cerca. Experimental.

@@ -1,5 +1,9 @@
 # Noutăți
 
+## 0.7.6.7
+
+- Ai trecut de la o GTX 9 sau 10 la o placă mai nouă: vechiul patch GTX 10 rămas în dosar este acum ignorat, împreună cu setările lui, în loc să încetinească sau să strice placa nouă. Jurnalul spune asta; poți șterge d3d12.dll și dosarul meshemu. Experimental.
+
 ## 0.7.6.6
 
 - Plăci GTX 9 și 10: nisipul se vede din nou de aproape. Experimental.

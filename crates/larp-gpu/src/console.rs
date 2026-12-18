@@ -52,6 +52,30 @@ pub fn for_this_card() -> Option<(Console, u64)> {
     crate::host::card_memory().map(|memory| (for_card(memory), memory))
 }
 
+/// The name of the card the device will most likely be made on, as Windows
+/// has it; none when DXGI names no hardware adapter. Makes no device.
+pub fn main_card() -> Option<String> {
+    crate::host::main_card_name()
+}
+
+/// Whether a card of this name has no mesh shaders (GTX 9 / 10, TITAN X / Xp /
+/// V): the cards the GTX 10 patch (`d3d12.dll` + `meshemu\`) is for. The same
+/// families as `apps/larp/build_support/cards.rs` `without_mesh_shaders`.
+pub fn without_mesh_shaders(name: &str) -> bool {
+    ["GTX 10", "GTX 9", "TITAN X", "TITAN V"].iter().any(|family| name.contains(family))
+}
+
+/// Loads Windows' own `d3d12.dll` (System32) before anything loads the one
+/// beside the program, so a GTX 10 patch left there is not used. To be called
+/// after the Agility SDK version is chosen (Windows reads it at this load).
+/// Whether Windows' own is now loaded.
+pub fn load_system_d3d12() -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+    let dll: Vec<u16> = "d3d12.dll".encode_utf16().chain([0]).collect();
+    // SAFETY: a NUL-terminated name; System32 only. The module stays loaded.
+    !unsafe { LoadLibraryExW(dll.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_null()
+}
+
 static SERIES_S: AtomicBool = AtomicBool::new(false);
 
 /// Set before the title starts.
@@ -80,6 +104,16 @@ mod tests {
         // RTX 4070 Ti, 16 GB and 24 GB cards.
         for mib in [11_994, 16_076, 24_142] {
             assert_eq!(for_card(mib << 20), Console::SeriesX, "{mib} MiB");
+        }
+    }
+
+    #[test]
+    fn only_cards_without_mesh_shaders_take_the_patch() {
+        for name in ["NVIDIA GeForce GTX 1080", "NVIDIA GeForce GTX 1080 Ti", "NVIDIA GeForce GTX 970", "NVIDIA TITAN Xp"] {
+            assert!(without_mesh_shaders(name), "{name}");
+        }
+        for name in ["NVIDIA GeForce RTX 4070 Ti", "NVIDIA GeForce GTX 1660 SUPER", "AMD Radeon RX 7900 XTX", "Intel(R) Arc(TM) B580 Graphics"] {
+            assert!(!without_mesh_shaders(name), "{name}");
         }
     }
 }

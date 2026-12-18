@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.7.6.7
+
+- Se mudou de uma GTX 9 ou 10 para uma placa mais nova: o patch antigo da GTX 10 que ficou na pasta agora é ignorado, junto com as suas configurações, em vez de deixar a placa nova lenta ou com problemas. O registro avisa; pode apagar d3d12.dll e a pasta meshemu. Experimental.
+
 ## 0.7.6.6
 
 - Placas GTX 9 e 10: a areia volta a aparecer de perto. Experimental.

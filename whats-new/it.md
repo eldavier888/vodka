@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.6.7
+
+- Passati da una GTX 9 o 10 a una scheda più recente: la vecchia patch GTX 10 rimasta nella cartella ora viene ignorata, insieme alle sue impostazioni, invece di rallentare o guastare la nuova scheda. Il registro lo segnala; puoi eliminare d3d12.dll e la cartella meshemu. Sperimentale.
+
 ## 0.7.6.6
 
 - Schede GTX 9 e 10: la sabbia si vede di nuovo da vicino. Sperimentale.

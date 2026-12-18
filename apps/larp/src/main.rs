@@ -279,10 +279,17 @@ enum Console {
 /// indirect-light programs left out that walk ray-tracing structures nothing
 /// builds there, which leaves grain indoors; and VODKA v0.7.2's promoted
 /// bindings off, which the stand-in was not written for.
-fn bundled_defaults() {
+///
+/// The patch counts only when its `meshemu\` folder is there too and the main
+/// card is one without mesh shaders: one left over from a GTX 10 (a new card,
+/// or a spare GTX 1080 beside an RTX) neither sets those values nor is loaded
+/// in place of Windows' own Direct3D 12 ([`MeshPatch::LeftOver`]).
+fn bundled_defaults() -> MeshPatch {
     let Some(beside) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)) else {
-        return;
+        return MeshPatch::None;
     };
+    let patch = mesh_patch(&beside);
+    let in_use = matches!(patch, MeshPatch::InUse);
     let unset = |name: &str| !std::env::var_os(name).is_some_and(|v| !v.is_empty());
     let mut defaults: Vec<(&str, std::ffi::OsString)> = Vec::new();
     if unset("LARP_DLSS_PATH") && beside.join("dlss").join("nvngx_dlss.dll").is_file() {
@@ -291,10 +298,10 @@ fn bundled_defaults() {
     if unset("LARP_FSR_PATH") && beside.join("fsr").join("amd_fidelityfx_loader_dx12.dll").is_file() {
         defaults.push(("LARP_FSR_PATH", beside.join("fsr").into()));
     }
-    if unset("LARP_SKIP_SHADOW_MESH") && beside.join("d3d12.dll").is_file() {
+    if unset("LARP_SKIP_SHADOW_MESH") && in_use {
         defaults.push(("LARP_SKIP_SHADOW_MESH", "far".into()));
     }
-    if beside.join("d3d12.dll").is_file() {
+    if in_use {
         for (name, value) in [
             ("LARP_AMBIENT", "0.8"),
             ("LARP_AMBIENT_ASIDE", "1"),
@@ -321,6 +328,46 @@ fn bundled_defaults() {
     for (name, value) in defaults {
         // SAFETY: the first statement of `main`, before any other thread is started.
         unsafe { std::env::set_var(name, value) };
+    }
+    patch
+}
+
+/// The GTX 9 / 10 mesh shader patch beside the program (`d3d12.dll`, which
+/// Windows loads before its own, and `meshemu\`).
+enum MeshPatch {
+    None,
+    /// There, and the main card has no mesh shaders (or DXGI named none).
+    InUse,
+    /// There, but for another card: this one (or its `meshemu\` folder is missing).
+    LeftOver(String),
+}
+
+fn mesh_patch(beside: &std::path::Path) -> MeshPatch {
+    if !beside.join("d3d12.dll").is_file() {
+        return MeshPatch::None;
+    }
+    if !beside.join("meshemu").is_dir() {
+        return MeshPatch::LeftOver("its meshemu folder is missing".into());
+    }
+    match larp_gpu::console::main_card() {
+        Some(card) if !larp_gpu::console::without_mesh_shaders(&card) => MeshPatch::LeftOver(card),
+        _ => MeshPatch::InUse,
+    }
+}
+
+/// Whether the patch is used; for one left over, whether Windows' own
+/// Direct3D 12 was loaded first (`main`), so that the patch is not.
+fn report_mesh_patch(patch: &MeshPatch, windows_d3d12: bool) {
+    match patch {
+        MeshPatch::LeftOver(why) => {
+            tracing::warn!(
+                why = why.as_str(),
+                windows_own_loaded = windows_d3d12,
+                "the GTX 10 patch (d3d12.dll beside vodka.exe) is not for this card: left out, with its settings; delete d3d12.dll and meshemu\\ to stop this message"
+            );
+        }
+        MeshPatch::InUse => tracing::info!("the GTX 10 patch (d3d12.dll + meshemu\\ beside vodka.exe) is in use, with its settings"),
+        MeshPatch::None => {}
     }
 }
 
@@ -356,8 +403,10 @@ fn default_console() -> Console {
 }
 
 fn main() -> Result<()> {
-    bundled_defaults();
+    let mesh_patch = bundled_defaults();
     agility::choose();
+    // Before anything else can load the d3d12.dll beside the program.
+    let windows_d3d12 = matches!(mesh_patch, MeshPatch::LeftOver(_)) && larp_gpu::console::load_system_d3d12();
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();
@@ -368,6 +417,7 @@ fn main() -> Result<()> {
         }
     }
     let _log_flush = LogFlushGuard;
+    report_mesh_patch(&mesh_patch, windows_d3d12);
     // The baseline launcher inspects this marker before starting a v3 binary
     // on older CPUs. Leave custom builds targeting a lower baseline alone.
     #[cfg(all(

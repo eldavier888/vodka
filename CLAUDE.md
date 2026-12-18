@@ -30,8 +30,10 @@ the title is not named in this repository (AGENTS.md).
 - apps/larp/src/main.rs `bundled_defaults()`: sets LARP_DLSS_PATH / LARP_FSR_PATH /
   LARP_SKIP_SHADOW_MESH=far from files beside the exe when unset.
   LARP_STREAM_BUDGET / LARP_CARD_BUDGET (MB) env fallbacks. With the GTX 10 patch
-  (`d3d12.dll`) beside the exe it also sets Run-Pascal.cmd's light settings
-  (LARP_AMBIENT, LARP_AMBIENT_ASIDE, LARP_AMBIENT_LIVE, LARP_SKIP_PIPELINES).
+  (`d3d12.dll` + `meshemu\`, and DXGI's main card a GTX 9/10/TITAN X/V) beside the exe it
+  also sets Run-Pascal.cmd's light settings (LARP_AMBIENT, LARP_AMBIENT_ASIDE,
+  LARP_AMBIENT_LIVE, LARP_SKIP_PIPELINES). A patch left over for another card is left
+  out: no settings, and System32's d3d12.dll is loaded first (`MeshPatch::LeftOver`).
 - apps/larp/src/main.rs `default_console()`: without `--console`, LARP_CONSOLE=x|s, else
   by the card's memory (Series S under 12 GB; crates/larp-gpu/src/console.rs). Upstream
   defaults to Series X, and source-build runners pass no `--console`.

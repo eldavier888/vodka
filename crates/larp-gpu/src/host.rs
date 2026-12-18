@@ -2210,6 +2210,30 @@ pub(crate) fn card_memory() -> Option<u64> {
     }
 }
 
+/// The name of the card the device will most likely be made on, without
+/// making one: the first hardware adapter in Windows' high-performance order,
+/// else the one with the most memory of its own (as [`select_device`] picks).
+pub(crate) fn main_card_name() -> Option<String> {
+    // SAFETY: plain DXGI enumeration; each descriptor is of a live adapter.
+    unsafe {
+        let factory = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0)).ok()?;
+        let fast = factory.cast::<IDXGIFactory6>().ok().and_then(|f| {
+            (0..)
+                .map_while(|index| f.EnumAdapterByGpuPreference::<IDXGIAdapter1>(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE).ok())
+                .filter_map(|adapter| adapter.GetDesc1().ok())
+                .find(hardware_adapter)
+        });
+        let desc = fast.or_else(|| {
+            (0..)
+                .map_while(|index| factory.EnumAdapters1(index).ok())
+                .filter_map(|adapter| adapter.GetDesc1().ok())
+                .filter(hardware_adapter)
+                .max_by_key(|desc| desc.DedicatedVideoMemory)
+        })?;
+        Some(String::from_utf16_lossy(&desc.Description).trim_end_matches('\0').to_string())
+    }
+}
+
 type SelectedDevice = (ID3D12Device, IDXGIAdapter1, DXGI_ADAPTER_DESC1);
 
 /// Use the launcher's high-performance ordering. Older DXGI and some

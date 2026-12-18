@@ -1,5 +1,9 @@
 # What's new
 
+## 0.7.6.7
+
+- Moved from a GTX 9 or 10 to a newer card: the old GTX 10 patch left in the folder is now ignored, with its settings, instead of slowing down or breaking the new card. The log says so; you can delete d3d12.dll and the meshemu folder. Experimental.
+
 ## 0.7.6.6
 
 - GTX 9 and 10 cards: sand is drawn again when seen up close. Experimental.
