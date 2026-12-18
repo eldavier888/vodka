@@ -291,15 +291,15 @@ fn bundled_defaults() -> MeshPatch {
     let patch = mesh_patch(&beside);
     let in_use = matches!(patch, MeshPatch::InUse);
     let unset = |name: &str| !std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    let mut defaults: Vec<(&str, std::ffi::OsString)> = Vec::new();
+    let mut defaults: Vec<(&str, std::ffi::OsString, &str)> = Vec::new();
     if unset("LARP_DLSS_PATH") && beside.join("dlss").join("nvngx_dlss.dll").is_file() {
-        defaults.push(("LARP_DLSS_PATH", beside.join("dlss").into()));
+        defaults.push(("LARP_DLSS_PATH", beside.join("dlss").into(), "dlss\\nvngx_dlss.dll beside vodka.exe"));
     }
     if unset("LARP_FSR_PATH") && beside.join("fsr").join("amd_fidelityfx_loader_dx12.dll").is_file() {
-        defaults.push(("LARP_FSR_PATH", beside.join("fsr").into()));
+        defaults.push(("LARP_FSR_PATH", beside.join("fsr").into(), "fsr\\ beside vodka.exe"));
     }
     if unset("LARP_SKIP_SHADOW_MESH") && in_use {
-        defaults.push(("LARP_SKIP_SHADOW_MESH", "far".into()));
+        defaults.push(("LARP_SKIP_SHADOW_MESH", "far".into(), "GTX 10 patch in use"));
     }
     if in_use {
         for (name, value) in [
@@ -317,20 +317,25 @@ fn bundled_defaults() -> MeshPatch {
             ("LARP_D3D12_DRED", "hw"),
         ] {
             if unset(name) {
-                defaults.push((name, value.into()));
+                defaults.push((name, value.into(), "GTX 10 patch in use"));
             }
         }
         let live = beside.join("ambient-live.txt");
         if unset("LARP_AMBIENT_LIVE") && live.is_file() {
-            defaults.push(("LARP_AMBIENT_LIVE", live.into()));
+            defaults.push(("LARP_AMBIENT_LIVE", live.into(), "GTX 10 patch in use, ambient-live.txt beside vodka.exe"));
         }
     }
-    for (name, value) in defaults {
+    let said = defaults.iter().map(|(name, value, why)| format!("{name}={} ({why})", value.to_string_lossy())).collect();
+    let _ = BUNDLED.set(said);
+    for (name, value, _) in defaults {
         // SAFETY: the first statement of `main`, before any other thread is started.
         unsafe { std::env::set_var(name, value) };
     }
     patch
 }
+
+/// What [`bundled_defaults`] set, and why, for the log once it is open.
+static BUNDLED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
 /// The GTX 9 / 10 mesh shader patch beside the program (`d3d12.dll`, which
 /// Windows loads before its own, and `meshemu\`).
@@ -358,6 +363,9 @@ fn mesh_patch(beside: &std::path::Path) -> MeshPatch {
 /// Whether the patch is used; for one left over, whether Windows' own
 /// Direct3D 12 was loaded first (`main`), so that the patch is not.
 fn report_mesh_patch(patch: &MeshPatch, windows_d3d12: bool) {
+    for line in BUNDLED.get().into_iter().flatten() {
+        tracing::info!("set beside the build: {line}");
+    }
     match patch {
         MeshPatch::LeftOver(why) => {
             tracing::warn!(
