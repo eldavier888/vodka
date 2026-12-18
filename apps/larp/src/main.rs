@@ -337,6 +337,26 @@ fn bundled_defaults() -> MeshPatch {
     patch
 }
 
+/// The setup block at the start of a run (plan item 45): what this PC is
+/// (`larp_gpu::setup`), then every `LARP_*` in effect and where it came
+/// from: this build's folder ([`bundled_defaults`]) or the environment (a
+/// launcher, a script, the user).
+fn report_setup() {
+    for line in larp_gpu::setup::lines() {
+        tracing::info!("{line}");
+    }
+    let bundled: Vec<&str> = BUNDLED.get().into_iter().flatten().filter_map(|l| l.split('=').next()).collect();
+    let mut set: Vec<(String, String)> = std::env::vars_os()
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.to_string_lossy().into_owned())))
+        .filter(|(k, _)| k.starts_with("LARP_"))
+        .collect();
+    set.sort();
+    for (name, value) in set {
+        let from = if bundled.contains(&name.as_str()) { "this build's folder" } else { "the environment" };
+        tracing::info!("setting: {name}={value} (from {from})");
+    }
+}
+
 /// What [`bundled_defaults`] set, and why, for the log once it is open.
 static BUNDLED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
 
@@ -545,6 +565,9 @@ fn main() -> Result<()> {
             // must be gone before this one starts its own (`run` checks again,
             // then for nothing: the wait takes its variable).
             larp_hle::modules::lifecycle::wait_for_previous();
+            if execute {
+                report_setup();
+            }
             // Mods load before the title is mapped and started, as LarpCity's do.
             if execute {
                 whats_new::at_start();

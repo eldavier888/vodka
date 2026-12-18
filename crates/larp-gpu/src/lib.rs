@@ -68,6 +68,7 @@ pub mod xefg;
 mod fsrfg;
 pub mod capture;
 pub mod console;
+pub mod setup;
 pub mod copyback;
 #[cfg(feature = "diagnostics")]
 mod constcheck;
