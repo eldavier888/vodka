@@ -61,12 +61,14 @@ fn profile_folder(out_dir: &Path) -> Option<&Path> {
 /// draws nothing of the world. This puts in place what is missing:
 ///
 /// - the Direct3D runtime, DLSS and Streamline (`scripts\get-runtimes.ps1`,
-///   pinned SHA-256 downloads from the publishers), when
-///   `D3D12\D3D12Core.dll` is not there;
+///   pinned SHA-256 downloads from the publishers), each when its main file
+///   (`D3D12\D3D12Core.dll`, `dlss\nvngx_dlss.dll`, `streamline\sl.interposer.dll`)
+///   is not there;
 /// - on a card without mesh shaders (GTX 9 / 10, TITAN X / V, by the display
 ///   adapter's name): the mesh shader patch from `third-party\meshemu`
-///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository).
-///   No other card gets the patch;
+///   (`d3d12.dll` and its `meshemu\` folder, prebuilt in this repository),
+///   copied again when the repository's differs, with `ambient-live.txt`
+///   (unless the player changed the copy). No other card gets the patch;
 /// - FidelityFX, XeSS and SDL3, as the card has a use for them
 ///   ([`cards::optional_runtimes`]).
 ///
@@ -86,32 +88,38 @@ fn runtimes() {
         return;
     };
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let core = dest.join("D3D12").join("D3D12Core.dll");
-    println!("cargo:rerun-if-changed={}", core.display());
-    if !core.is_file() {
-        report("Direct3D, DLSS, Streamline", &dest, get_runtimes(&repo, &dest, "D3D12,DLSS,Streamline"));
+    // Each part on its own: one whose download failed is tried again at the
+    // next build, though the others are there.
+    for (component, there) in [
+        ("D3D12", dest.join("D3D12").join("D3D12Core.dll")),
+        ("DLSS", dest.join("dlss").join("nvngx_dlss.dll")),
+        ("Streamline", dest.join("streamline").join("sl.interposer.dll")),
+    ] {
+        println!("cargo:rerun-if-changed={}", there.display());
+        if !there.is_file() {
+            report(component, &dest, get_runtimes(&repo, &dest, component));
+        }
     }
     let patch = dest.join("d3d12.dll");
-    let converter = dest.join("meshemu").join("tools").join("meshemu-conv.exe");
-    // The stand-in light's tested values, which `bundled_defaults` names; a
-    // file already there is the player's.
+    let shipped = repo.join("third-party").join("meshemu");
+    let light_file = repo.join("ambient-live.txt");
+    println!("cargo:rerun-if-changed={}", shipped.display());
+    println!("cargo:rerun-if-changed={}", light_file.display());
+    // The stand-in light's tested values, which `bundled_defaults` names. A
+    // newer one replaces the copy there unless the player changed that copy.
     let light = || {
-        let (from, to) = (repo.join("ambient-live.txt"), dest.join("ambient-live.txt"));
-        if patch.is_file() && !to.exists() {
-            report("indirect light settings", &dest, std::fs::copy(from, to).map(|_| ()).map_err(|e| e.to_string()));
+        if patch.is_file() {
+            report_change("indirect light settings", &dest, update_unless_edited(&light_file, &dest.join("ambient-live.txt")));
         }
     };
     light();
     let names = adapter_names();
-    if let Some(card) = cards::without_mesh_shaders(&names)
-        && (!patch.is_file() || !converter.is_file())
-    {
-        let from = repo.join("third-party").join("meshemu");
-        let copied = std::fs::copy(from.join("d3d12.dll"), &patch)
-            .map(|_| ())
-            .and_then(|()| copy_folder(&from.join("meshemu"), &dest.join("meshemu")))
+    // A newer patch in the repository reaches a build that has one already.
+    if let Some(card) = cards::without_mesh_shaders(&names) {
+        let copied = copy_if_changed(&shipped.join("d3d12.dll"), &patch)
+            .and_then(|one| Ok(one | copy_folder(&shipped.join("meshemu"), &dest.join("meshemu"))?))
             .map_err(|e| e.to_string());
-        report(&format!("mesh shader patch for {card}"), &dest, copied);
+        report_change(&format!("mesh shader patch for {card}"), &dest, copied);
         light();
     }
     // One at a time: a download that fails leaves the others their turn.
@@ -125,6 +133,46 @@ fn runtimes() {
             report(component, &dest, get_runtimes(&repo, &dest, component));
         }
     }
+}
+
+/// [`report`] for a copy that may have found nothing to change.
+fn report_change(what: &str, dest: &Path, done: Result<bool, String>) {
+    match done {
+        Ok(false) => {}
+        done => report(what, dest, done.map(|_| ())),
+    }
+}
+
+/// Copies `from` to `to` when their bytes differ; whether it copied.
+fn copy_if_changed(from: &Path, to: &Path) -> std::io::Result<bool> {
+    let new = std::fs::read(from)?;
+    if std::fs::read(to).is_ok_and(|old| old == new) {
+        return Ok(false);
+    }
+    std::fs::write(to, new)?;
+    Ok(true)
+}
+
+/// Copies `from` to `to` when `to` is missing or still holds what was last
+/// copied there (`<to>.shipped`): a file the player changed is kept.
+fn update_unless_edited(from: &Path, to: &Path) -> Result<bool, String> {
+    let new = std::fs::read(from).map_err(|e| e.to_string())?;
+    let mut mark = to.as_os_str().to_owned();
+    mark.push(".shipped");
+    let mark = PathBuf::from(mark);
+    match (std::fs::read(to), std::fs::read(&mark)) {
+        (Ok(old), _) if old == new => {
+            std::fs::write(&mark, &new).map_err(|e| e.to_string())?;
+            return Ok(false);
+        }
+        // There before marks were kept (copied whole by an older build) or
+        // edited since the last copy: the player's.
+        (Ok(_), Err(_)) => return Ok(false),
+        (Ok(old), Ok(last)) if old != last => return Ok(false),
+        _ => {}
+    }
+    std::fs::write(to, &new).and_then(|()| std::fs::write(&mark, &new)).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 fn report(what: &str, dest: &Path, done: Result<(), String>) {
@@ -162,18 +210,20 @@ fn adapter_names() -> Vec<String> {
     String::from_utf8_lossy(&run.stdout).lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect()
 }
 
-fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+/// Copies the files of `from` that differ into `to`; whether any did.
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<bool> {
     std::fs::create_dir_all(to)?;
+    let mut copied = false;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_folder(&entry.path(), &target)?;
+        copied |= if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?
         } else {
-            std::fs::copy(entry.path(), &target)?;
-        }
+            copy_if_changed(&entry.path(), &target)?
+        };
     }
-    Ok(())
+    Ok(copied)
 }
 
 /// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
