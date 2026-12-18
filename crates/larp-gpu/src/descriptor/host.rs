@@ -2005,9 +2005,7 @@ impl HostHeap {
         let old = guard.take_kept(start, end, self.dynamic_base as usize, &self.kept_dynamic, &self.kept);
         guard.clear_range_count(start, end);
         drop(guard);
-        for resource in old {
-            crate::host::retire(resource);
-        }
+        crate::host::retire_many(old);
     }
 
     /// Why slot `index` reads nothing although made from a placed texture
@@ -4705,7 +4703,8 @@ fn make_inner(view: &View, at: D3D12_CPU_DESCRIPTOR_HANDLE) -> MakeResult<MadeVi
             if crate::texevents::takes(view) {
                 return Ok(make_event(view, at).map(|(kept, _, shape)| (kept, 0, shape, None)));
             }
-            if let Some(view) = placed_texture_with(view, true) {
+            // (Not the registry's: asked just above, so not asked again inside.)
+            if let Some(view) = placed_texture_with(view, true, true) {
                 let made = make_inner(&view, at);
                 #[cfg(feature = "diagnostics")]
                 if matches!(made, Ok(None))
@@ -4806,11 +4805,13 @@ fn make_event_found(
 /// format, of the memory of a texture the host writes, that the pair table
 /// casts (`crate::formatviews`), as a view of that texture.
 pub(crate) fn placed_texture(view: &View) -> Option<View> {
-    placed_texture_with(view, false)
+    placed_texture_with(view, false, false)
 }
 
-/// [`placed_texture`]; `making`: for the making of a slot, counted.
-fn placed_texture_with(view: &View, making: bool) -> Option<View> {
+/// [`placed_texture`]; `making`: for the making of a slot, counted; `not_taken`: the caller has
+/// just found `crate::texevents::takes` false for this view (two global table lookups not
+/// repeated).
+fn placed_texture_with(view: &View, making: bool, not_taken: bool) -> Option<View> {
     const BUFFER: u32 = 1;
     use crate::formatviews::{N, add};
     let View::Placed(false, resource, desc) = view else {
@@ -4818,7 +4819,7 @@ fn placed_texture_with(view: &View, making: bool) -> Option<View> {
     };
     // The registry's views lie where no texture the host writes does
     // (`crate::texevents::takes`): none of them is a cast view.
-    if resource[0] == BUFFER || crate::texevents::takes(view) {
+    if resource[0] == BUFFER || (!not_taken && crate::texevents::takes(view)) {
         return None;
     }
     let address = u64::from(desc[10]) | u64::from(desc[11]) << 32;
