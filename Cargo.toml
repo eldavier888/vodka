@@ -5,7 +5,8 @@ members = ["crates/*", "apps/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+# The oldest Rust the code builds with: it uses AtomicX::try_update (1.95).
+rust-version = "1.95"
 license = "GPL-3.0-or-later"
 publish = false
 
