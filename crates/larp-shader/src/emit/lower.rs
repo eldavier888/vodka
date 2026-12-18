@@ -11645,7 +11645,7 @@ impl<'a> Lower<'a> {
                 }
             }
         };
-        for (&load_site, _) in &self.scalar {
+        for &load_site in self.scalar.keys() {
             let load_inst = &self.x.p.blocks[load_site.0].insts[load_site.1];
             if self.read_as_numbers(load_site, load_inst) {
                 for first in (0u8..16).step_by(4) {
@@ -12007,11 +12007,9 @@ impl<'a> Lower<'a> {
         }
 
         let mut out = BTreeMap::new();
-        let mut next_reg = 0u8;
-        for (place, shape, props1) in picked_raw.into_iter().chain(picked_tex) {
+        for (next_reg, (place, shape, props1)) in picked_raw.into_iter().chain(picked_tex).enumerate() {
             let encoded_shape = shape | if props1 == 0x405 { 0x80 } else { 0 };
-            out.insert(place, (next_reg, encoded_shape, props1));
-            next_reg += 1;
+            out.insert(place, (next_reg as u8, encoded_shape, props1));
         }
         out
     }
@@ -12181,7 +12179,7 @@ impl<'a> Lower<'a> {
             }
         };
         // Ban any descriptor load whose dwords are read as numbers (`getDimensions`/size).
-        for (&load_site, _) in &self.scalar {
+        for &load_site in self.scalar.keys() {
             let load_inst = &self.x.p.blocks[load_site.0].insts[load_site.1];
             if self.read_as_numbers(load_site, load_inst) {
                 for first in (0u8..16).step_by(4) {
@@ -12483,7 +12481,7 @@ impl<'a> Lower<'a> {
         };
 
         // Ban any descriptor load whose dwords are read as numbers (`getDimensions`).
-        for (&load_site, _) in &self.scalar {
+        for &load_site in self.scalar.keys() {
             let load_inst = &self.x.p.blocks[load_site.0].insts[load_site.1];
             if self.read_as_numbers(load_site, load_inst) {
                 for first in (0u8..16).step_by(4) {
@@ -12507,7 +12505,7 @@ impl<'a> Lower<'a> {
                     Fields::Smem { offset, soffset, .. }
                         if matches!(soffset, Operand::Scalar { code: NULL, .. })
                             && *offset >= 0
-                            && (*offset as u32) % 4 == 0
+                            && (*offset as u32).is_multiple_of(4)
                             && self.used_kind(src).is_some_and(|u| u.kind == ResourceType::Srv) =>
                     {
                         let count = match inst.name().strip_prefix("s_buffer_load_dword") {
