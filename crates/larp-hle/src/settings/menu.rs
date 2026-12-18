@@ -1192,7 +1192,7 @@ mod tests {
         };
         let visible = |page| {
             larp_game::settings::SETTINGS.iter()
-                .filter(|def| def.page == page && !def.at_launch() && !def.ini_only())
+                .filter(|def| def.page == page && !def.at_launch() && !def.ini_only() && !row_hidden(def))
                 .map(|def| def.key)
                 .collect::<Vec<_>>()
         };
