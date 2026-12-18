@@ -512,6 +512,10 @@ fn main() -> Result<()> {
             card_budget,
             title_args,
         } => {
+            // A title that relaunched itself: the old process (and its helpers)
+            // must be gone before this one starts its own (`run` checks again,
+            // then for nothing: the wait takes its variable).
+            larp_hle::modules::lifecycle::wait_for_previous();
             // Mods load before the title is mapped and started, as LarpCity's do.
             if execute {
                 whats_new::at_start();
