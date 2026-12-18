@@ -203,6 +203,19 @@ fn shader_slot<'a>(handle: u64) -> Option<(&'a Heap, u32)> {
     Some((heap, heap.index(handle)?))
 }
 
+/// The shader-visible heap that holds all of `[handle, handle + len)`, if one does: a copy's
+/// destination range is found once ([`copy_simple`]), not slot by slot.
+fn shader_heap_of_range<'a>(handle: u64, len: u64) -> Option<&'a Heap> {
+    // SAFETY: as in [`shader_slot`].
+    let heaps = unsafe { SHADER_HEAPS_READ.load(std::sync::atomic::Ordering::Acquire).as_ref() }?;
+    let last = handle.checked_add(len.checked_sub(1)?)?;
+    let &(_, _, at) = heaps
+        .iter()
+        .find(|&&(start, end, _)| (start..end).contains(&handle) && (start..end).contains(&last))?;
+    // SAFETY: as in [`shader_slot`].
+    Some(unsafe { &*(at as *const Heap) })
+}
+
 /// Runs `f` on `handle`'s host heap slot once materialized, or queues `index`
 /// in `pending` for replay on first bind when `heap.host` is not yet created.
 fn with_host_or_pending(handle: u64, f: impl FnOnce(&host::HostHeap, u32)) {
@@ -1960,8 +1973,22 @@ pub(crate) extern "system" fn copy_simple(_: This, count: u32, dst: u64, src: u6
             // SAFETY: both ranges are descriptor slots the title owns.
             unsafe { std::ptr::copy((src + at) as *const u8, (dst + at) as *mut u8, step as usize) };
         }
-        for i in 0..u64::from(count) {
-            mirror(dst + i * step, host::By::Write);
+        // The destination's heap found once when its host heap is there (the usual case); else
+        // slot by slot, which also queues writes for a host heap not made yet.
+        match shader_heap_of_range(dst, len).map(|heap| (heap, heap.host.get())) {
+            Some((heap, Some(Some(host)))) => {
+                for i in 0..u64::from(count) {
+                    let handle = dst + i * step;
+                    if let Some(index) = heap.index(handle) {
+                        let _ = host.mirror_by(index, handle, host::By::Write);
+                    }
+                }
+            }
+            _ => {
+                for i in 0..u64::from(count) {
+                    mirror(dst + i * step, host::By::Write);
+                }
+            }
         }
         // Advance every persistent table overlapped by the copy.
         if kind == VIEWS_KIND {
