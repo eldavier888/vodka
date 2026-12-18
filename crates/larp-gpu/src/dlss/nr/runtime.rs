@@ -993,9 +993,16 @@ mod tests {
         }
     }
 
+    /// A folder for the tests' files on a long-name path: the test program's own. `temp_dir()` can
+    /// be an 8.3 short name (GitHub's Windows runners: `C:\Users\RUNNER~1\...`), which the
+    /// component-by-component check of `same_location` rightly takes for a redirect.
+    fn test_root() -> PathBuf {
+        std::env::current_exe().unwrap().parent().unwrap().to_path_buf()
+    }
+
     #[test]
     fn missing_or_tampered_compatibility_gives_f10_guidance() {
-        let root = std::env::temp_dir().join(format!("larp-nr-compat-{}", std::process::id()));
+        let root = test_root().join(format!("larp-nr-compat-{}", std::process::id()));
         let compat = root.join("dlss-nr-compat");
         std::fs::create_dir_all(&compat).unwrap();
         assert!(matches!(compatibility(&root), Err(MISSING)));
@@ -1048,7 +1055,7 @@ mod tests {
 
     #[test]
     fn ordinary_local_model_is_pinned_and_still_requires_a_signature() {
-        let root = std::env::temp_dir().join(format!("larp-nr-path-{}", std::process::id()));
+        let root = test_root().join(format!("larp-nr-path-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let path = root.join(RUNTIME);
         std::fs::write(&path, b"unsigned model").unwrap();
