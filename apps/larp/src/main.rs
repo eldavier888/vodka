@@ -31,6 +31,7 @@ mod mips;
 mod mods;
 mod pieces;
 mod rain;
+mod report;
 mod run;
 mod shader;
 mod subrender;
@@ -253,6 +254,9 @@ enum Command {
     // VILauncher reports the hyphenated spelling (#668).
     #[command(visible_alias = "nv-profile")]
     Nvprofile,
+    /// Write one text file to send when asking for help: this PC, the LARP_*
+    /// settings, each game's settings files and the end of its logs.
+    Report,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -588,6 +592,7 @@ fn main() -> Result<()> {
             larp_core::logging::flush();
             std::process::exit(status)
         }
+        Command::Report => report::run(),
     }
 }
 
