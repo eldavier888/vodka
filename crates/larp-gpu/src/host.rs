@@ -16334,6 +16334,36 @@ fn frame_times_out(times: &[u32]) {
     }
 }
 
+/// Every time between presents of the session, for the line at its end
+/// ([`session_summary`]).
+static SESSION_FRAMES: std::sync::LazyLock<Mutex<larp_core::frame_stats::FrameStats>> =
+    std::sync::LazyLock::new(|| Mutex::new(larp_core::frame_stats::FrameStats::default()));
+
+/// One line for the whole session, when the title ends: average frame rate,
+/// the times between presents at their percentiles, 1% and 0.1% lows, and the
+/// frames at or over the hitch threshold (`LARP_HITCH_MS`).
+pub fn session_summary() {
+    let Some(s) = SESSION_FRAMES.lock().unwrap_or_else(|e| e.into_inner()).summary() else {
+        return;
+    };
+    tracing::info!(
+        "session: {} frames in {:.0} s, average {:.1} fps; times between presents: median {:.1} ms, 95th percentile \
+         {:.1}, 99th {:.1}, 99.9th {:.1}, longest {:.1}; 1% low {:.1} fps, 0.1% low {:.1} fps; {} hitches (at least {} ms)",
+        s.frames,
+        s.seconds,
+        s.average_fps,
+        s.median_ms,
+        s.p95_ms,
+        s.p99_ms,
+        s.p999_ms,
+        s.longest_ms,
+        s.low_1_fps,
+        s.low_01_fps,
+        s.hitches,
+        hitch_threshold_us() / 1000,
+    );
+}
+
 impl Meter {
     fn new() -> Self {
         let now = std::time::Instant::now();
@@ -16363,6 +16393,7 @@ impl Meter {
     fn intervals_line(&mut self) {
         let mut times = std::mem::take(&mut self.intervals);
         frame_times_out(&times);
+        SESSION_FRAMES.lock().unwrap_or_else(|e| e.into_inner()).add(&times, u32::try_from(hitch_threshold_us()).unwrap_or(u32::MAX));
         if times.len() >= 2 {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
             times.sort_unstable();

@@ -6,6 +6,7 @@
 //! * [`logging`]: one tracing setup for all binaries.
 
 pub mod config;
+pub mod frame_stats;
 pub mod logging;
 pub mod out;
 pub mod pad;

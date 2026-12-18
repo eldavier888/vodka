@@ -318,6 +318,8 @@ pub fn wait_for_previous() {
 }
 
 fn end() {
+    // The whole session's frames, in one line, before the log closes.
+    larp_gpu::session_summary();
     // Release stiff DualSense triggers and stop pad rumble before ending.
     super::gameinput::shutdown();
     // Compiled host pipelines kept for the next run.
