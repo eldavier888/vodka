@@ -58,10 +58,16 @@ pub mod nr;
 
 /// The title's upscaler is answered by DLSS or FSR where the host has one
 /// (checked when the title loads; with neither, the title keeps its own).
-/// `LARP_UPSCALER=off` leaves the title's own, unhooked.
+/// `LARP_UPSCALER=off` (or `0`, the same choice by its number, as the
+/// settings read it) leaves the title's own, unhooked.
 pub fn wanted() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_UPSCALER").map_or(true, |v| !v.trim().eq_ignore_ascii_case("off")))
+    *ON.get_or_init(|| hooked_for(std::env::var("LARP_UPSCALER").ok().as_deref()))
+}
+
+/// Whether the upscaler is hooked for this `LARP_UPSCALER`.
+fn hooked_for(value: Option<&str>) -> bool {
+    value.is_none_or(|v| !(v.trim().eq_ignore_ascii_case("off") || v.trim() == "0"))
 }
 
 /// The upscalers: the title's own (TAA2), DLSS, FSR, XeSS.
@@ -2414,6 +2420,17 @@ mod tests {
     use super::{
         Console, DLSS, Duration, FSR, GRID, Instant, MAX_TILES, Mutex, OWN, QUALITY, SrBackoff, SrIdle, XESS, feature_request, lit_scale, native_allowed, perf_quality, resolved_scale, sanitize_pre_exposure, scaled_size,
     };
+
+    #[test]
+    fn off_and_zero_both_leave_the_upscaler_unhooked() {
+        use super::hooked_for;
+        for value in ["off", "OFF", "0", " 0 "] {
+            assert!(!hooked_for(Some(value)), "{value}");
+        }
+        for value in [None, Some("dlss"), Some("1"), Some("fsr"), Some("")] {
+            assert!(hooked_for(value), "{value:?}");
+        }
+    }
 
     fn rendered(width: i32, height: i32, scale: f32, backend: u32) -> (i32, i32) {
         scaled_size(width, height, lit_scale(width, height, scale), backend)
