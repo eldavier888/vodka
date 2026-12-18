@@ -238,6 +238,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_NEAR_UNWIND",
     "LARP_MIRROR_CURRENT",
     "LARP_MOUSE_BATCH",
+    "LARP_RR_SKIP_REFUSED",
     // CPU scheduling, audio, streaming and promoted-stage cache knobs.
     "LARP_DISABLE_ECOQOS",
     "LARP_PROMOTED_STAGE_CACHE",

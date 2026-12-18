@@ -1687,6 +1687,13 @@ impl<T> Default for FeatureSlot<T> {
     }
 }
 
+/// `LARP_RR_SKIP_REFUSED=1`: no guides gathered for a Ray Reconstruction
+/// request NVIDIA already refused (upstream PR #3033). Read once.
+fn rr_skip_refused() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_RR_SKIP_REFUSED").is_ok_and(|v| matches!(v.trim(), "1" | "on")))
+}
+
 // Skip guide preparation only for a known refusal. Leave busy slots and
 // any resident feature to ensure_feature, which checks reuse first.
 fn rr_refused<T>(slot: &Mutex<FeatureSlot<T>>, request: FeatureRequest, packed: bool) -> bool {
@@ -2227,7 +2234,8 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
             r.as_raw()
         });
 
-        let refused = |packed| rr_refused(&ctx.rr_feature, request, packed);
+        // Upstream PR #3033; fork: only with LARP_RR_SKIP_REFUSED=1 until played.
+        let refused = |packed| rr_skip_refused() && rr_refused(&ctx.rr_feature, request, packed);
         if let Some(guides) =
             crate::rr::gather(list, render, ctx.flags, color_res.as_ref(), refused)
         {
