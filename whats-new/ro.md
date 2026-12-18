@@ -1,5 +1,13 @@
 # Noutăți
 
+## 0.7.6.8
+
+- Plăci GTX 9 și 10: noaptea, lămpile luminează mult mai puțin prin pereți. Experimental.
+- Salvările păstrează cele trei versiuni dinaintea celei mai noi, așa că o salvare deteriorată poate reveni la una anterioară.
+- Limite noi de cadre pe secundă: 45 și 50.
+- Plăci NVIDIA: jocul cere o singură dată permisiunea Windows să seteze o opțiune a driverului de care are nevoie; dacă refuzi, nu mai întreabă.
+- O comandă nouă, vodka report, adună într-un fișier ce trebuie pentru a cere ajutor, iar rapoartele de blocare spun acum versiunea și placa grafică.
+
 ## 0.7.6.7
 
 - Ai trecut de la o GTX 9 sau 10 la o placă mai nouă: vechiul patch GTX 10 rămas în dosar este acum ignorat, împreună cu setările lui, în loc să încetinească sau să strice placa nouă. Jurnalul spune asta; poți șterge d3d12.dll și dosarul meshemu. Experimental.

@@ -1,5 +1,13 @@
 # Yenilikler
 
+## 0.7.6.8
+
+- GTX 9 ve 10 kartlar: lambalar geceleri duvarların içinden çok daha az ışık veriyor. Deneysel.
+- Kayıtlar en yenisinden önceki üç sürümü saklıyor; bozulan bir kayıt öncekine dönebiliyor.
+- Yeni kare hızı sınırları: 45 ve 50.
+- NVIDIA kartlar: oyun, ihtiyaç duyduğu bir sürücü ayarı için Windows'tan bir kez izin ister; hayır derseniz bir daha sormaz.
+- Yeni bir komut, vodka report, yardım istemek için gerekenleri tek bir dosyada topluyor ve çökme raporları artık sürümü ve ekran kartını söylüyor.
+
 ## 0.7.6.7
 
 - GTX 9 veya 10'dan daha yeni bir karta geçtiyseniz: klasörde kalan eski GTX 10 yaması artık ayarlarıyla birlikte yok sayılıyor; yeni kartı yavaşlatmıyor veya bozmuyor. Günlük bunu söyler; d3d12.dll dosyasını ve meshemu klasörünü silebilirsiniz. Deneysel.

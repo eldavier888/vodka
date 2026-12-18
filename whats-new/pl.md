@@ -1,5 +1,13 @@
 # Co nowego
 
+## 0.7.6.8
+
+- Karty GTX 9 i 10: nocą lampy znacznie mniej świecą przez ściany. Eksperymentalne.
+- Zapisy gry przechowują trzy wersje sprzed najnowszej, więc uszkodzony zapis może wrócić do wcześniejszego.
+- Nowe limity klatek na sekundę: 45 i 50.
+- Karty NVIDIA: gra raz prosi Windows o zgodę na ustawienie potrzebnej opcji sterownika; jeśli odmówisz, nie zapyta ponownie.
+- Nowe polecenie vodka report zbiera w jednym pliku to, co potrzebne, by poprosić o pomoc, a raporty awarii podają teraz wersję i kartę graficzną.
+
 ## 0.7.6.7
 
 - Po przejściu z GTX 9 lub 10 na nowszą kartę: stara łatka GTX 10 pozostawiona w folderze jest teraz pomijana razem z jej ustawieniami, zamiast spowalniać lub psuć nową kartę. Dziennik o tym informuje; można usunąć d3d12.dll i folder meshemu. Eksperymentalne.

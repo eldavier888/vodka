@@ -1,5 +1,13 @@
 # Novidades
 
+## 0.7.6.8
+
+- Placas GTX 9 e 10: à noite, as lâmpadas iluminam muito menos através das paredes. Experimental.
+- Os saves guardam as três versões anteriores à mais recente, então um save danificado pode voltar a um anterior.
+- Novos limites de quadros por segundo: 45 e 50.
+- Placas NVIDIA: o jogo pede ao Windows uma única vez permissão para ajustar uma opção do driver de que precisa; se disser não, não pergunta de novo.
+- Um novo comando, vodka report, reúne num arquivo o necessário para pedir ajuda, e os relatórios de falha agora dizem a versão e a placa de vídeo.
+
 ## 0.7.6.7
 
 - Se mudou de uma GTX 9 ou 10 para uma placa mais nova: o patch antigo da GTX 10 que ficou na pasta agora é ignorado, junto com as suas configurações, em vez de deixar a placa nova lenta ou com problemas. O registro avisa; pode apagar d3d12.dll e a pasta meshemu. Experimental.

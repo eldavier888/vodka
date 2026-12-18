@@ -1,5 +1,13 @@
 # Novetats
 
+## 0.7.6.8
+
+- Targetes GTX 9 i 10: de nit, els llums travessen molt menys les parets. Experimental.
+- Les partides desades conserven les tres versions anteriors a la més nova, de manera que una partida malmesa pot tornar a una d'anterior.
+- Nous límits de fotogrames per segon: 45 i 50.
+- Targetes NVIDIA: el joc demana una sola vegada permís a Windows per ajustar una opció del controlador que necessita; si dius que no, no ho tornarà a demanar.
+- Una ordre nova, vodka report, aplega en un fitxer el que cal per demanar ajuda, i els informes d'error ara diuen la versió i la targeta gràfica.
+
 ## 0.7.6.7
 
 - Si has passat d'una GTX 9 o 10 a una targeta més nova: el pedaç antic de la GTX 10 que quedava a la carpeta ara s'ignora, amb la seva configuració, en lloc d'alentir o espatllar la targeta nova. El registre ho diu; pots esborrar d3d12.dll i la carpeta meshemu. Experimental.

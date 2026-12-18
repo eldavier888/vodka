@@ -1,5 +1,13 @@
 # Wat is er nieuw
 
+## 0.7.6.8
+
+- GTX 9- en 10-kaarten: lampen schijnen 's nachts veel minder door muren heen. Experimenteel.
+- Opgeslagen spellen bewaren de drie versies vóór de nieuwste, zodat een beschadigde opslag kan terugvallen op een eerdere.
+- Nieuwe limieten voor beelden per seconde: 45 en 50.
+- NVIDIA-kaarten: het spel vraagt Windows één keer toestemming om een benodigde stuurprogramma-instelling te zetten; zeg je nee, dan vraagt het niet opnieuw.
+- Een nieuwe opdracht, vodka report, zet wat nodig is om hulp te vragen in één bestand, en crashrapporten vermelden nu de versie en de videokaart.
+
 ## 0.7.6.7
 
 - Overgestapt van een GTX 9 of 10 naar een nieuwere kaart: de oude GTX 10-patch die nog in de map staat, wordt nu samen met zijn instellingen genegeerd, in plaats van de nieuwe kaart te vertragen of te verstoren. Het logboek meldt het; je kunt d3d12.dll en de map meshemu verwijderen. Experimenteel.

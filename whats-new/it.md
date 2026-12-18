@@ -1,5 +1,13 @@
 # Novità
 
+## 0.7.6.8
+
+- Schede GTX 9 e 10: di notte le lampade illuminano molto meno attraverso i muri. Sperimentale.
+- I salvataggi conservano le tre versioni precedenti la più recente, così un salvataggio danneggiato può tornare a uno precedente.
+- Nuovi limiti di fotogrammi al secondo: 45 e 50.
+- Schede NVIDIA: il gioco chiede una sola volta a Windows il permesso di impostare un'opzione del driver che gli serve; se rispondi di no, non lo chiederà più.
+- Un nuovo comando, vodka report, raccoglie in un file ciò che serve per chiedere aiuto, e i rapporti di crash ora indicano versione e scheda grafica.
+
 ## 0.7.6.7
 
 - Passati da una GTX 9 o 10 a una scheda più recente: la vecchia patch GTX 10 rimasta nella cartella ora viene ignorata, insieme alle sue impostazioni, invece di rallentare o guastare la nuova scheda. Il registro lo segnala; puoi eliminare d3d12.dll e la cartella meshemu. Sperimentale.

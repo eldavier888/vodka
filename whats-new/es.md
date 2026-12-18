@@ -1,5 +1,13 @@
 # Novedades
 
+## 0.7.6.8
+
+- Tarjetas GTX 9 y 10: de noche, las lámparas atraviesan mucho menos las paredes. Experimental.
+- Las partidas guardadas conservan las tres versiones anteriores a la más reciente, así que una partida dañada puede volver a una anterior.
+- Nuevos límites de fotogramas por segundo: 45 y 50.
+- Tarjetas NVIDIA: el juego pide a Windows una sola vez permiso para ajustar una opción del controlador que necesita; si dices que no, no volverá a preguntar.
+- Un comando nuevo, vodka report, reúne en un archivo lo necesario para pedir ayuda, y los informes de fallos ahora indican la versión y la tarjeta gráfica.
+
 ## 0.7.6.7
 
 - Si pasaste de una GTX 9 o 10 a una tarjeta más nueva: el parche antiguo de la GTX 10 que quedaba en la carpeta ahora se ignora, junto con sus ajustes, en lugar de ralentizar o estropear la tarjeta nueva. El registro lo indica; puedes borrar d3d12.dll y la carpeta meshemu. Experimental.

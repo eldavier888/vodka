@@ -1,5 +1,13 @@
 # What's new
 
+## 0.7.6.8
+
+- GTX 9 and 10 cards: lamps shine through walls much less at night. Experimental.
+- Your saves keep the three versions before the newest, so a damaged save can fall back to an earlier one.
+- New frame-rate caps: 45 and 50.
+- NVIDIA cards: the game asks Windows once for permission to set a driver option it needs; say no and it will not ask again.
+- A new command, vodka report, gathers what helpers need into one file, and crash reports now say which version and graphics card they came from.
+
 ## 0.7.6.7
 
 - Moved from a GTX 9 or 10 to a newer card: the old GTX 10 patch left in the folder is now ignored, with its settings, instead of slowing down or breaking the new card. The log says so; you can delete d3d12.dll and the meshemu folder. Experimental.

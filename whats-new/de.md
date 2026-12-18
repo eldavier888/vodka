@@ -1,5 +1,13 @@
 # Neuigkeiten
 
+## 0.7.6.8
+
+- GTX 9 und 10: Lampen leuchten nachts deutlich weniger durch Wände. Experimentell.
+- Spielstände behalten die drei Versionen vor der neuesten, sodass ein beschädigter Spielstand auf einen früheren zurückgreifen kann.
+- Neue Bildratenbegrenzungen: 45 und 50.
+- NVIDIA-Karten: Das Spiel bittet Windows einmal um Erlaubnis, eine nötige Treibereinstellung zu setzen; bei Nein fragt es nicht wieder.
+- Ein neuer Befehl, vodka report, fasst alles für eine Hilfeanfrage in einer Datei zusammen, und Absturzberichte nennen jetzt Version und Grafikkarte.
+
 ## 0.7.6.7
 
 - Von einer GTX 9 oder 10 auf eine neuere Karte gewechselt: Der alte GTX-10-Patch, der noch im Ordner liegt, wird jetzt samt seinen Einstellungen ignoriert, statt die neue Karte auszubremsen oder zu stören. Das Protokoll sagt es; d3d12.dll und der Ordner meshemu können gelöscht werden. Experimentell.
