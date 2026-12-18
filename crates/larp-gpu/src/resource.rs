@@ -2162,6 +2162,21 @@ pub(crate) fn host_side(this: This) -> Option<Made> {
     hosted(this, true)
 }
 
+/// [`host_side`] lent, not shared: no reference counts taken and dropped on textures every
+/// recording thread touches (per barrier, per target note). The pair is set once
+/// (`Hosted::made`) and lives as long as the title's resource, as [`host_resource`]'s answer does.
+pub(crate) fn host_side_ref<'a>(this: This) -> Option<&'a Made> {
+    if this.is_null() {
+        return None;
+    }
+    let r = resource(this);
+    if let Some(made) = r.host.made.get() {
+        return Some(made);
+    }
+    hosted(this, true)?;
+    r.host.made.get()
+}
+
 /// Whether the host wrote texture `this` by a copy or resolve
 /// ([`Hosted::host_written`]). `this` is a live resource.
 pub(crate) fn host_wrote(this: This) -> bool {

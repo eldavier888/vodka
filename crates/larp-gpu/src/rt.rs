@@ -3183,12 +3183,18 @@ pub(crate) fn counters() -> Option<u64> {
 }
 
 /// A listed program bound with its walks (its translation without queries).
+/// Asked at every bind of such a program (every ray-tracing pass on a card without host ray
+/// tracing): a flag per table program, not a global lock and a list of strings.
 pub(crate) fn walks_bound(hash: &str) {
     count(hash, P_WALKS_BOUND);
-    static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
-    if !said.iter().any(|h| h == hash) {
-        said.push(hash.to_owned());
+    static SAID: [std::sync::atomic::AtomicBool; larp_shader::emit::sites::PROGRAMS] =
+        [const { std::sync::atomic::AtomicBool::new(false) }; larp_shader::emit::sites::PROGRAMS];
+    let first = match u64::from_str_radix(hash, 16).ok().and_then(larp_shader::emit::sites::program) {
+        Some(k) => !SAID[k].swap(true, Ordering::Relaxed),
+        // (Not in the table: `walks_listed` says it is; said each time if ever not.)
+        None => true,
+    };
+    if first {
         tracing::warn!(hash, "host ray tracing: a program with query sites runs with its walks (its translation says why)");
     }
 }
