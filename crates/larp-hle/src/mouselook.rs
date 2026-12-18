@@ -878,7 +878,7 @@ fn add_raw_packet(batch: &mut MouseBatch, raw: &windows_sys::Win32::UI::Input::R
     }
     // SAFETY: a mouse's input.
     let mouse = unsafe { &raw.data.mouse };
-    if mouse.usFlags & MOUSE_MOVE_ABSOLUTE as u16 == 0 {
+    if mouse.usFlags & MOUSE_MOVE_ABSOLUTE == 0 {
         batch.add(mouse.lLastX, mouse.lLastY);
     }
 }

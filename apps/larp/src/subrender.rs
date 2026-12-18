@@ -4118,7 +4118,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
             } else {
                 LIGHT_PROF_A_US.fetch_add(dt, Ordering::Relaxed);
                 let fr = LIGHT_PROF_FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
-                if fr % 120 == 0 {
+                if fr.is_multiple_of(120) {
                     let a_ms = LIGHT_PROF_A_US.swap(0, Ordering::Relaxed) as f64 / 120_000.0;
                     let a2_ms = LIGHT_PROF_A2_US.swap(0, Ordering::Relaxed) as f64 / 120_000.0;
                     let b_ms = LIGHT_PROF_B_US.swap(0, Ordering::Relaxed) as f64 / 120_000.0;
@@ -4145,7 +4145,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
             } else {
                 P11_PROF_A_US.fetch_add(dt, Ordering::Relaxed);
                 let fr = P11_PROF_FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
-                if fr % 120 == 0 {
+                if fr.is_multiple_of(120) {
                     let a_ms = P11_PROF_A_US.swap(0, Ordering::Relaxed) as f64 / 120_000.0;
                     let b_ms = P11_PROF_B_US.swap(0, Ordering::Relaxed) as f64 / 120_000.0;
                     tracing::info!("P11_SPLIT_PROF (120fr): p11A={a_ms:.2}ms p11B={b_ms:.2}ms");

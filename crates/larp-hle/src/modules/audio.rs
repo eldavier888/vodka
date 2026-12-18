@@ -540,7 +540,7 @@ fn tuning() -> &'static Tuning {
             }
         };
         let lead_set = std::env::var("LARP_AUDIO_BUFFER_MS")
-            .map_or(false, |value| lead_explicitly_set(Some(value.as_str())));
+            .is_ok_and(|value| lead_explicitly_set(Some(value.as_str())));
         let lead_ms = millis("LARP_AUDIO_BUFFER_MS", DEFAULT_LEAD_MS, MAX_LEAD_MS);
         let tuning = Tuning {
             priority: enabled("LARP_AUDIO_PRIORITY"),
