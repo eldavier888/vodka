@@ -114,6 +114,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_VRAM_SQUEEZE",
     // The title's draw-record pool made larger (vodka-rdna 64ecb2a4, upstream #3802; CPU only).
     "LARP_RECORD_POOL",
+    // DLSS's bias mask also from the title's transparency mask (tequila 531b151b; a compute pass, no PSO key).
+    "LARP_DLSS_MASK_COMBINE",
     "LARP_DEFER_CLOSE",
     "VODKA_BATCH_DETILE",
     "LARP_SYNC_LOG",
