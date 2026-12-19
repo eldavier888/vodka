@@ -301,7 +301,10 @@ fn dxc() -> PathBuf {
 const MISS: &str = "LARP_RT_MISS";
 /// `<16 hex>.<stage>.intel.dxil`, for an Intel card under Windows. Compiled
 /// where the PC has an Arc, or `VODKA_INTEL_SHADERS` is set: they are some of
-/// the longest to compile, and no other card takes them.
+/// the longest to compile, and no other card takes them. Only the three shaders
+/// whose shared ray-query walks Intel's compiler cannot make have one now: the
+/// committed-hit guards this word once switched on are in every form (as upstream
+/// v0.8.0 d6710c42 guards them on every card).
 const INTEL: &str = "LARP_COMMITTED_GUARD";
 
 /// Whether `source` has the form of `word`: its text names it, itself or in an
