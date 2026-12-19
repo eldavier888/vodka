@@ -238,7 +238,9 @@ fn enabled_by_default(name: &str) -> bool {
 /// v0.7.7's video-memory changes for 8 GB cards (7132b81, 41441a0): 32 MiB buffer heaps under
 /// 10 GiB, streamed geometry in heaps of its own, idle ray-tracing and geometry chunks unmapped
 /// after 0.5 s instead of 2 s when over budget, texture heaps compacted at two blocks of slack
-/// past the budget, the elastic texture budget shrinking past its target despite refusals.
+/// past the budget, the elastic texture budget shrinking past its target despite refusals; and
+/// (recompdev/tequila f4227ff1) on cards under 15 GiB, the holes in the texture heaps no longer
+/// counted as free, so kept textures are let go while over budget.
 pub(crate) fn vram_squeeze() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {

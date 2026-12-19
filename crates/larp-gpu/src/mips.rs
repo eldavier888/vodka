@@ -2610,8 +2610,12 @@ impl Store {
         if asked == 0 {
             return;
         }
-        let Some([heaps, taken]) = crate::texheap::bytes() else { return };
-        let mut free = heaps.saturating_sub(taken) + going;
+        // With `LARP_VRAM_SQUEEZE`, a card under 15 GiB credits no hole of the texture heaps
+        // (recompdev/tequila f4227ff1, from larp-more-better v0.7.0).
+        let dedicated = crate::host::host().map_or(0, |h| h.adapter_memory());
+        let holes = !crate::vram_squeeze() || credits_holes(dedicated);
+        let Some(free) = free_block_bytes(holes, crate::texheap::bytes) else { return };
+        let mut free = free + going;
         while free < asked {
             let Some(bytes) = self.drop_oldest(frame) else { break };
             free += bytes;
@@ -4475,5 +4479,44 @@ mod read_pool_tests {
         // SAFETY: as above.
         unsafe { std::ptr::write_bytes(next.at, 0, next.len) };
         assert!(next.cap >= next.len);
+    }
+}
+
+/// Cards with at least this much memory (16 GB parts, which report a little
+/// under 16 GiB) credit the holes in the host textures' heaps as free when
+/// over budget, as before; smaller ones do not (with `LARP_VRAM_SQUEEZE`).
+const HOLES_CREDIT_VRAM: u64 = 15 << 30;
+
+/// Whether the holes in the host textures' heaps count as free space when
+/// over budget. A hole in a heap that is still in use lowers no usage the
+/// budget sees, so on a smaller card (8-12 GiB) crediting it left the card
+/// over budget with kept textures still held. With no adapter size known,
+/// the holes are credited, as before.
+/// Adapted from larp-more-better v0.7.0 via recompdev/tequila f4227ff1, GPL-3.0-or-later.
+fn credits_holes(dedicated: u64) -> bool {
+    dedicated == 0 || dedicated >= HOLES_CREDIT_VRAM
+}
+
+/// The free bytes of the host textures' heaps credited against the budget:
+/// their holes where `holes`, else none (only bytes on their way out count).
+fn free_block_bytes(holes: bool, bytes: impl FnOnce() -> Option<[u64; 2]>) -> Option<u64> {
+    if holes { bytes().map(|[heaps, taken]| heaps.saturating_sub(taken)) } else { Some(0) }
+}
+
+#[cfg(test)]
+mod holes_credit_tests {
+    use super::*;
+
+    #[test]
+    fn mips_holes_credited_only_on_large_or_unknown_cards() {
+        let gib = 1u64 << 30;
+        assert!(credits_holes(0));
+        assert!(credits_holes(16 * gib - (8 << 20)));
+        assert!(!credits_holes(12 * gib - (8 << 20)));
+        assert!(!credits_holes(8 * gib));
+        let heaps = || Some([512 << 20, 448 << 20]);
+        assert_eq!(free_block_bytes(true, heaps), Some(64 << 20));
+        assert_eq!(free_block_bytes(false, heaps), Some(0));
+        assert_eq!(free_block_bytes(true, || None), None);
     }
 }
