@@ -115,7 +115,10 @@ the title is not named in this repository (AGENTS.md).
   LARP_RQ_MISS_GUARD, LARP_FENCE_PATHS, LARP_SKIP_CLWB (=1); LARP_RAIN_BARRIERS=0. Also: setup
   block and 'session:' line in the log, LARP_BENCH, `vodka report`, three backup versions per save,
   the one-time NVIDIA profile prompt (LARP_NVPROFILE_PROMPT=0), the updater on this repository,
-  and the GTX 10 lamp-shadow miss forms (pascal-lamp-shadows, experimental). The plan's log
+  and the GTX 10 lamp-shadow miss forms (pascal-lamp-shadows, experimental).
+  Also on cloud-dev: PascalVODKA da2d8a6 (FSR native at the whole output) and 4b45fe8/689f049 (the
+  GTX ambient stand-in finds promoted views), and the parallel cloud-dev-thread's non-duplicate commits.
+  Upstream v0.7.7 not merged (crash reports on its tracker since 12-16). The plan's log
   (docs/vodka-cloud-plan, not in git) says per item what was done, left out, and why.
 ## Checking shaders without the game or the card
 - `vodka.exe translate <game>\shaders.rpf --validate` (about 1 min) and `--pipelines`
