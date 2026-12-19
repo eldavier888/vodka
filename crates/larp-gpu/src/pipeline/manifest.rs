@@ -112,6 +112,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_FENCE_PATHS",
     // Video-memory heap sizes and unmap timing (upstream v0.7.7's 8 GB changes, opt-in).
     "LARP_VRAM_SQUEEZE",
+    // The title's draw-record pool made larger (vodka-rdna 64ecb2a4, upstream #3802; CPU only).
+    "LARP_RECORD_POOL",
     "LARP_DEFER_CLOSE",
     "VODKA_BATCH_DETILE",
     "LARP_SYNC_LOG",
