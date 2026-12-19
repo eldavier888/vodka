@@ -8608,7 +8608,6 @@ impl State {
                 }
             }
             let _ = list;
-            return;
         }
         #[cfg(feature = "diagnostics")]
         for u in used {
@@ -8656,7 +8655,6 @@ impl State {
                 }
             }
             let _ = list;
-            return;
         }
         // (The plan's entries read through tables.)
         #[cfg(feature = "diagnostics")]
@@ -9052,7 +9050,7 @@ impl State {
             && self.in_upload_block(address)
             && let Some((offset, gpu, block_left)) = self.upload_view_left(list, address)
         {
-            let view_len = u64::from(len);
+            let view_len = len;
             let bias = (offset & 15) as u32;
             if view_len >= need && block_left >= need && offset >= u64::from(bias) && gpu >= u64::from(bias) {
                 let ans = (gpu - u64::from(bias), bias);
@@ -9345,11 +9343,10 @@ impl State {
                     inc_promoted_more(BUNDLE_HIT, 1);
                     Some(first)
                 }
-                None => copy(self, &slots[..count]).map(|first| {
+                None => copy(self, &slots[..count]).inspect(|&first| {
                     inc_promoted_more(BUNDLE_MADE, 1);
                     inc_promoted_more(BUNDLE_VIEWS, count as u64);
                     self.bundle_cache.insert(slots.clone(), first);
-                    first
                 }),
             }
         } else {
@@ -9694,7 +9691,7 @@ impl State {
                 && let Some((buf, offset, block_left)) = self.upload_view_resource(list, address)
             {
                 let bias = (offset & 15) as u32;
-                let avail = u64::from(len).min(block_left);
+                let avail = len.min(block_left);
                 if offset >= u64::from(bias) && avail >= 4 {
                     let slot = self.single(heap_key, host)?;
                     host.raw_at(slot, &buf, offset - u64::from(bias), avail + u64::from(bias));

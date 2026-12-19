@@ -296,10 +296,7 @@ pub fn ask(count: u32) -> u32 {
 /// title's next present (XeSS is picked up at startup by [`crate::xefg`]).
 pub fn ask_generator(which: Option<u32>) {
     ASKED_GENERATOR.store(
-        match which {
-            Some(n @ (1..=4)) => n,
-            _ => 0,
-        },
+        which.filter(|n| (1..=4).contains(n)).unwrap_or(0),
         Relaxed,
     );
 }
@@ -1192,7 +1189,8 @@ fn turned_too_far(earlier: &View, view: &View) -> bool {
     let (a, b) = (earlier.axes()[2], view.axes()[2]);
     let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let len = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt() * (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).sqrt();
-    if !(len > 0.0) {
+    // NaN included.
+    if len.is_nan() || len <= 0.0 {
         return false;
     }
     let cos = (dot / len).clamp(-1.0, 1.0);

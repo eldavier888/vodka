@@ -1397,8 +1397,7 @@ impl HostPipeline {
                     {
                         stage.promoted_cbvs.push((table_slot, entry, param_idx));
                     } else if kind == D3D12_ROOT_PARAMETER_TYPE_SRV
-                        && slot >= larp_shader::emit::PROMOTED_SRV_BASE
-                        && slot < larp_shader::emit::sites::SLOT_RTAS
+                        && (larp_shader::emit::PROMOTED_SRV_BASE..larp_shader::emit::sites::SLOT_RTAS).contains(&slot)
                         && let Some(&(_, table_slot, entry, max_bytes)) =
                             t.promoted_srvs.iter().find(|&&(t_reg, _, _, _)| t_reg == slot)
                     {
@@ -2260,7 +2259,7 @@ fn mesh_pipeline(
 }
 
 /// The bytes of shader code (none for an absent stage).
-fn code_bytes<'a>(code: &'a D3D12_SHADER_BYTECODE) -> &'a [u8] {
+fn code_bytes(code: &D3D12_SHADER_BYTECODE) -> &[u8] {
     if code.pShaderBytecode.is_null() {
         return &[];
     }

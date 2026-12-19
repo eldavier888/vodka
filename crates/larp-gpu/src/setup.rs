@@ -126,13 +126,13 @@ pub fn card_line() -> Option<String> {
             |umd| {
                 let umd = umd as u64;
                 let parts = [umd >> 48, (umd >> 32) & 0xffff, (umd >> 16) & 0xffff, umd & 0xffff];
-                let nvidia = (desc.VendorId == 0x10de)
-                    .then(|| {
-                        // 32.0.16.2147 is NVIDIA's 621.47: the third part's last digit and the fourth.
-                        let v = (parts[2] % 10) * 10_000 + parts[3];
-                        format!(" (NVIDIA {}.{:02})", v / 100, v % 100)
-                    })
-                    .unwrap_or_default();
+                let nvidia = if desc.VendorId == 0x10de {
+                    // 32.0.16.2147 is NVIDIA's 621.47: the third part's last digit and the fourth.
+                    let v = (parts[2] % 10) * 10_000 + parts[3];
+                    format!(" (NVIDIA {}.{:02})", v / 100, v % 100)
+                } else {
+                    String::new()
+                };
                 format!("driver {}.{}.{}.{}{nvidia}", parts[0], parts[1], parts[2], parts[3])
             },
         );
