@@ -234,6 +234,23 @@ fn enabled_by_default(name: &str) -> bool {
     })
 }
 
+/// `LARP_VRAM_SQUEEZE` (off by default; `1`/`on`/`true` turns it on, experimental): upstream
+/// v0.7.7's video-memory changes for 8 GB cards (7132b81, 41441a0): 32 MiB buffer heaps under
+/// 10 GiB, streamed geometry in heaps of its own, idle ray-tracing and geometry chunks unmapped
+/// after 0.5 s instead of 2 s when over budget, texture heaps compacted at two blocks of slack
+/// past the budget, the elastic texture budget shrinking past its target despite refusals.
+pub(crate) fn vram_squeeze() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_VRAM_SQUEEZE")
+            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
+        if on {
+            tracing::info!("video memory: upstream v0.7.7's 8 GB changes on (LARP_VRAM_SQUEEZE, experimental)");
+        }
+        on
+    })
+}
+
 /// A default-on runtime optimization: on unless `name` is `0`, `off`, `false`
 /// or `no`. Callers cache it at their call site.
 pub(crate) fn optimization(name: &str) -> bool {

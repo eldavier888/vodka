@@ -110,6 +110,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
     // Copy-queue cover through cross-queue waits (Tequila c5ec663a; queue waits only).
     "LARP_FENCE_PATHS",
+    // Video-memory heap sizes and unmap timing (upstream v0.7.7's 8 GB changes, opt-in).
+    "LARP_VRAM_SQUEEZE",
     "LARP_DEFER_CLOSE",
     "VODKA_BATCH_DETILE",
     "LARP_SYNC_LOG",

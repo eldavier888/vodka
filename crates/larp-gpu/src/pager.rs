@@ -2036,6 +2036,8 @@ fn elastic_arm(arena: u64) {
 /// bounds, the pool's use `used`, refusals for the budget this frame,
 /// `calm` frames without any, and the card's use against its target, of it
 /// `room` free in the texture heaps for the pool's next textures.
+/// Before upstream v0.7.7 (7132b81), kept unless [`crate::vram_squeeze`]:
+/// refusals hold the budget even past the target.
 #[allow(clippy::too_many_arguments)]
 fn elastic_next(
     budget: u64,
@@ -2059,6 +2061,34 @@ fn elastic_next(
     budget
 }
 
+/// [`elastic_next`] with [`crate::vram_squeeze`] (upstream v0.7.7, 7132b81).
+/// If growth cannot use that room, being over target takes precedence
+/// over continued refusals.
+#[allow(clippy::too_many_arguments)]
+fn elastic_next_squeezed(
+    budget: u64,
+    base: u64,
+    most: u64,
+    used: u64,
+    refused: u64,
+    calm: u64,
+    card: u64,
+    room: u64,
+    target: u64,
+) -> u64 {
+    // Hold at the ceiling while a step still fits. Falling through there
+    // would shrink and then regrow on identical samples above target.
+    if refused > 0 && card.saturating_sub(room) + ELASTIC_STEP <= target && budget <= most {
+        return budget.saturating_add(ELASTIC_STEP).min(most);
+    }
+    if budget > base && ((refused == 0 && calm >= ELASTIC_CALM) || card > target) {
+        // Never under the pool's use, rounded up to a step.
+        let floor = base.max(used.div_ceil(ELASTIC_STEP) * ELASTIC_STEP);
+        return budget.saturating_sub(ELASTIC_STEP).max(floor).min(budget);
+    }
+    budget
+}
+
 /// One frame's step of the elastic budget (comment above), with the card's
 /// use, the free space in the texture heaps and the target: the new budget
 /// if it moved.
@@ -2074,7 +2104,13 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> O
         ELASTIC_CALM_FRAMES.fetch_add(1, Relaxed) + 1
     };
     let most = ELASTIC_MOST.load(Relaxed);
-    let next = |used, budget| elastic_next(budget, base, most, used, refused, calm, card, room, target);
+    let next = |used, budget| {
+        if crate::vram_squeeze() {
+            elastic_next_squeezed(budget, base, most, used, refused, calm, card, room, target)
+        } else {
+            elastic_next(budget, base, most, used, refused, calm, card, room, target)
+        }
+    };
     let (used, budget) = title_use();
     if next(used, budget) == budget {
         return None;
@@ -2234,6 +2270,28 @@ mod tests {
             assert_eq!(apply_elastic_step(t, step), Some(base));
             assert_eq!(t.budget(), base);
         });
+    }
+
+    #[test]
+    fn elastic_shrinks_past_target_despite_refusals_and_stops_at_the_floor() {
+        let step = ELASTIC_STEP;
+        let base = 2 * step;
+        let target = 10 * step;
+        let next = |budget, used, card, room| elastic_next_squeezed(budget, base, 6 * step, used, 1, 0, card, room, target);
+        let used = base + 1;
+        let raised = 5 * step;
+        let over = target + 1;
+        assert_eq!(next(raised, used, over, 0), 4 * step);
+        assert_eq!(next(4 * step, used, over, 0), 3 * step);
+        assert_eq!(next(3 * step, used, over, 0), 3 * step);
+        assert_eq!(next(base, 0, over, 0), base);
+        assert_eq!(next(raised, used, target, 0), raised);
+        // Growth still takes precedence when a full step fits in reusable space.
+        assert_eq!(next(raised, used, over, step), raised - step);
+        let ceiling = next(raised, used, over, step + 1);
+        assert_eq!(ceiling, raised + step);
+        assert_eq!(next(ceiling, used, over, step + 1), ceiling);
+        assert_eq!(next(ceiling, used, over, 0), raised);
     }
 
     #[test]
