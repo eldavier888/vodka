@@ -2012,11 +2012,10 @@ static SL_PRESENTS: AtomicU64 = AtomicU64::new(0);
 const SL_OFF_HOLD: u32 = 3;
 static SL_OFF_LEFT: AtomicU32 = AtomicU32::new(0);
 
-/// Fork: the hold of upstream PR #2725 only with `LARP_DLSSG_OFF_HOLD=1`
-/// until it is played; none otherwise, as before.
+/// The hold of upstream PR #2725, on unless `LARP_DLSSG_OFF_HOLD=0`.
 fn sl_off_hold() -> u32 {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ON.get_or_init(|| std::env::var("LARP_DLSSG_OFF_HOLD").is_ok_and(|v| matches!(v.trim(), "1" | "on"))) { SL_OFF_HOLD } else { 0 }
+    if *ON.get_or_init(|| crate::optimization("LARP_DLSSG_OFF_HOLD")) { SL_OFF_HOLD } else { 0 }
 }
 
 // Streamline reports the preceding present. Clear the old history on a

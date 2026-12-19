@@ -466,9 +466,9 @@ fn main() -> Result<()> {
     tune_allocator();
     larp_core::logging::init();
     // Upstream PR #3271 (mirrors that turn lit shadow detail black, #2696,
-    // #2862): a current-frame resolve for one mirror program. Fork: only with
-    // LARP_MIRROR_CURRENT=1 until it is seen in a mirror.
-    if larp_core::switch::on("LARP_MIRROR_CURRENT") {
+    // #2862): a current-frame resolve for one mirror program; on unless
+    // LARP_MIRROR_CURRENT=0.
+    if larp_core::switch::on_unless_off("LARP_MIRROR_CURRENT") {
         larp_gpu::pipeline::install_mirror_resolve(include_bytes!(concat!(env!("OUT_DIR"), "/mirror_current.dxil")));
         tracing::info!("mirrors: current-frame resolve for 77f4be0b85760239 (LARP_MIRROR_CURRENT)");
     }

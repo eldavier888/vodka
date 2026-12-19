@@ -280,9 +280,9 @@ pub fn run(
         }
     }
     // A take that finds the frame batch pool empty waits for a context
-    // instead of stopping at the take's own int3 (upstream PR #3402). Fork:
-    // only with LARP_FRAME_BATCH_RECOVERY=1 until it is played.
-    if larp_core::switch::on("LARP_FRAME_BATCH_RECOVERY") {
+    // instead of stopping at the take's own int3 (upstream PR #3402). It acts
+    // only where the process would end; LARP_FRAME_BATCH_RECOVERY=0 turns it off.
+    if larp_core::switch::on_unless_off("LARP_FRAME_BATCH_RECOVERY") {
         if larp_loader::enable_frame_batch_take(&hash, image.base()) {
             tracing::info!("frame batch take recovery enabled");
         } else {
@@ -290,10 +290,10 @@ pub fn run(
         }
     }
     // #1610, #3042: an unchecked kind lookup on the title screen. It acts
-    // only on the one read that would end the process; upstream PR #3135 has
-    // it on by default, here only with LARP_KIND_LOOKUP_GUARD=1 until played.
-    if larp_core::switch::on("LARP_KIND_LOOKUP_GUARD") && larp_loader::enable_kind_lookup_guard(&hash, image.base()) {
-        tracing::info!("kind lookup guard enabled (LARP_KIND_LOOKUP_GUARD=1)");
+    // only on the one read that would end the process; on by default, as in
+    // upstream PR #3135 (LARP_KIND_LOOKUP_GUARD=0 turns it off).
+    if larp_core::switch::on_unless_off("LARP_KIND_LOOKUP_GUARD") && larp_loader::enable_kind_lookup_guard(&hash, image.base()) {
+        tracing::info!("kind lookup guard enabled");
     }
     // Every crash record says what it is from (plan item 46).
     larp_loader::identify_crashes(format!(

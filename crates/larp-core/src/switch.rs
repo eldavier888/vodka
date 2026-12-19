@@ -17,6 +17,17 @@ pub fn on(name: &str) -> bool {
     value_on(name, std::env::var_os(name).as_deref())
 }
 
+/// Read a default-on switch `name`: on when unset, off for an off word, on
+/// for an on word, and on with a warning for any other value. Each call
+/// reads the variable again, so a caller that needs a fixed answer caches it.
+pub fn on_unless_off(name: &str) -> bool {
+    value_on_unless_off(name, std::env::var_os(name).as_deref())
+}
+
+fn value_on_unless_off(name: &str, value: Option<&OsStr>) -> bool {
+    value.is_none() || value_on(name, value)
+}
+
 /// Read a switch from a value already read, as [`on`] does; `name` is only
 /// for the warning.
 fn value_on(name: &str, value: Option<&OsStr>) -> bool {
@@ -103,11 +114,20 @@ fn said(value: Option<&OsStr>) -> Said<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Said, exact_on_in, match_word, said, value_on, word_in};
+    use super::{Said, exact_on_in, match_word, said, value_on, value_on_unless_off, word_in};
     use std::ffi::OsStr;
 
     fn said_str(value: &str) -> Said<'_> {
         said(Some(OsStr::new(value)))
+    }
+
+    #[test]
+    fn default_on_switches_are_on_unless_turned_off() {
+        assert!(value_on_unless_off("X", None));
+        assert!(value_on_unless_off("X", Some(OsStr::new("1"))));
+        for off in ["0", " off ", "FALSE", "no", ""] {
+            assert!(!value_on_unless_off("X", Some(OsStr::new(off))), "{off:?}");
+        }
     }
 
     #[test]

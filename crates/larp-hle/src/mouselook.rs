@@ -812,11 +812,11 @@ fn register_raw(hwnd: *mut std::ffi::c_void) {
     }
 }
 
-/// `LARP_MOUSE_BATCH=1`: each wake-up also drains the raw packets queued
-/// behind its message (upstream PR #2714). Read once.
+/// Each wake-up also drains the raw packets queued behind its message
+/// (upstream PR #2714); `LARP_MOUSE_BATCH=0` turns it off. Read once.
 fn mouse_batch() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| larp_core::switch::on("LARP_MOUSE_BATCH"))
+    *ON.get_or_init(|| larp_core::switch::on_unless_off("LARP_MOUSE_BATCH"))
 }
 
 /// Relative mouse motion summed over one or more raw packets, applied to the

@@ -109,10 +109,11 @@ the title is not named in this repository (AGENTS.md).
   back on for RTX). The ray-query miss fix (vodka-rdna 18c57226) is on cloud-dev (LARP_RQ_MISS_GUARD).
 
 - cloud-dev (Run 3, Dec 17-18; not on main until David plays it): upstream PR stack and
-  fork ports, every behaviour change off unless switched on: LARP_PSO_FIRST_BIND_LOCK,
-  LARP_FRAME_BATCH_RECOVERY, LARP_KIND_LOOKUP_GUARD, LARP_XMEM_SMALL_ARENA, LARP_DLSSG_OFF_HOLD,
-  LARP_AUDIO_ADAPTIVE, LARP_NEAR_UNWIND, LARP_MOUSE_BATCH, LARP_RR_SKIP_REFUSED, LARP_MIRROR_CURRENT,
-  LARP_FENCE_PATHS, LARP_SKIP_CLWB (=1); LARP_RAIN_BARRIERS=0. Also: setup
+  fork ports. Fixes for crashes, the picture, sound and input are on unless =0 (owner, Dec 19:
+  "we shouldn't have to start with specific launch options"): LARP_PSO_FIRST_BIND_LOCK,
+  LARP_FRAME_BATCH_RECOVERY, LARP_KIND_LOOKUP_GUARD, LARP_DLSSG_OFF_HOLD, LARP_AUDIO_ADAPTIVE,
+  LARP_NEAR_UNWIND, LARP_MOUSE_BATCH, LARP_RR_SKIP_REFUSED, LARP_MIRROR_CURRENT. Speed experiments
+  stay opt-in (=1): LARP_XMEM_SMALL_ARENA, LARP_FENCE_PATHS, LARP_SKIP_CLWB; LARP_RAIN_BARRIERS=0. Also: setup
   block and 'session:' line in the log, LARP_BENCH, `vodka report`, three backup versions per save,
   the one-time NVIDIA profile prompt (LARP_NVPROFILE_PROMPT=0), the updater on this repository,
   and the GTX 10 lamp-shadow miss forms (pascal-lamp-shadows, experimental).
@@ -125,9 +126,10 @@ the title is not named in this repository (AGENTS.md).
   swap chain, 9eaebdc8 oversized dispatches split, c21b51c3 pager slots resting while storage
   writes them). Ray-query hit reads guarded on every card as upstream v0.8.0 does: LARP_RQ_MISS_GUARD
   now on unless =0, and the replacements' LARP_COMMITTED_GUARD branches are the only form (the
-  word stays for the three .unshared.hlsli Intel shaders). Opt-in: LARP_VRAM_SQUEEZE=1 (upstream
-  7132b81 + tequila f4227ff1, 8 GB cards), LARP_DLSS_MASK_COMBINE=1 (tequila 531b151b),
-  LARP_ULTRA_HOLDS=1 (vodka-rdna c36dd0f9). On: vodka-rdna 64ecb2a4 record pool (LARP_RECORD_POOL=0
+  word stays for the three .unshared.hlsli Intel shaders). Also on unless =0: LARP_VRAM_SQUEEZE (upstream
+  7132b81 + tequila f4227ff1; its parts go by card memory or being over budget),
+  LARP_DLSS_MASK_COMBINE (tequila 531b151b), LARP_ULTRA_HOLDS (vodka-rdna c36dd0f9; each hold
+  has its own lift). On: vodka-rdna 64ecb2a4 record pool (LARP_RECORD_POOL=0
   off), bee70e65 comparison samplers, tequila 94cd1781 (frame generation paused under F10).
   Not taken: 41441a0 (its fixes are for f6426ea6's copy slabs and a88725f8's RT slabs, not here),
   upstream's DRED trio (needs v0.7.7's frame warp), tequila b96613af (its card_pool), PKMN f1cc3f8b

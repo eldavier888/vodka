@@ -351,10 +351,10 @@ pub(crate) struct Pressure {
     refused_level: u32,
 }
 
-/// Fork: whether a full pool holds only the levels refusals raised (upstream
-/// PR #2669: near textures thinned by the card alone come back), with
-/// `LARP_NEAR_UNWIND=1`; off, a full pool holds every level, as before. A
-/// test picks the rule for its own thread ([`TEST_UNWIND`]).
+/// Whether a full pool holds only the levels refusals raised (upstream PR
+/// #2669: near textures thinned by the card alone come back); on unless
+/// `LARP_NEAR_UNWIND=0`, which makes a full pool hold every level, as before.
+/// A test picks the rule for its own thread ([`TEST_UNWIND`]).
 fn near_unwinds() -> bool {
     #[cfg(test)]
     {
@@ -363,7 +363,7 @@ fn near_unwinds() -> bool {
     #[cfg(not(test))]
     {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| std::env::var("LARP_NEAR_UNWIND").is_ok_and(|v| matches!(v.trim(), "1" | "on")))
+        *ON.get_or_init(|| crate::optimization("LARP_NEAR_UNWIND"))
     }
 }
 

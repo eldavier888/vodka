@@ -1694,11 +1694,11 @@ impl<T> Default for FeatureSlot<T> {
     }
 }
 
-/// `LARP_RR_SKIP_REFUSED=1`: no guides gathered for a Ray Reconstruction
-/// request NVIDIA already refused (upstream PR #3033). Read once.
+/// No guides gathered for a Ray Reconstruction request NVIDIA already
+/// refused (upstream PR #3033); `LARP_RR_SKIP_REFUSED=0` gathers them. Read once.
 fn rr_skip_refused() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_RR_SKIP_REFUSED").is_ok_and(|v| matches!(v.trim(), "1" | "on")))
+    *ON.get_or_init(|| crate::optimization("LARP_RR_SKIP_REFUSED"))
 }
 
 // Skip guide preparation only for a known refusal. Leave busy slots and
