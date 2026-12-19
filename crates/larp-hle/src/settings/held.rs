@@ -14,8 +14,8 @@
 //! | `rt_local_shadows` | the title's own | blocky tiles from local lights above it | `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL=1` |
 //! | `tree_tessellation_enabled` | off unless set | flickering trees, heavy GPU load | set it `on` |
 //!
-//! None of them is on unless `LARP_ULTRA_HOLDS=1` (here; vodka-rdna has them on unless
-//! `LARP_ULTRA_HOLDS=0`). With it, each switch above lifts its own hold.
+//! All are on, as in vodka-rdna c36dd0f9: a setting above them draws a broken picture.
+//! `LARP_ULTRA_HOLDS=0` lifts them all; each switch above lifts its own.
 
 use std::sync::OnceLock;
 
@@ -50,9 +50,7 @@ impl Free {
                 )
             })
         };
-        // Here (eldavier888/vodka) the holds are opt-in: they lower settings a player
-        // chose, so they wait for `LARP_ULTRA_HOLDS=1` (vodka-rdna c36dd0f9 has them on).
-        if off("LARP_ULTRA_HOLDS") || !on("LARP_ULTRA_HOLDS") {
+        if off("LARP_ULTRA_HOLDS") {
             return Free::ALL;
         }
         Free {
@@ -70,8 +68,8 @@ fn free() -> Free {
     static FREE: OnceLock<Free> = OnceLock::new();
     *FREE.get_or_init(|| {
         let free = Free::from(|name| std::env::var(name).ok());
-        if free != Free::ALL {
-            println!("settings       the Ultra setting holds are on (LARP_ULTRA_HOLDS=1)");
+        if free == Free::ALL {
+            println!("settings       the setting holds are off (LARP_ULTRA_HOLDS=0)");
         }
         free
     })
@@ -194,7 +192,7 @@ mod tests {
     #[test]
     fn each_switch_lifts_its_hold() {
         let free = Free::from(|name| {
-            (name == "LARP_ULTRA_HOLDS" || name == "LARP_RT_SUN_ABOVE_LOW" || name == "LARP_RT_GI_ULTRA")
+            (name == "LARP_RT_SUN_ABOVE_LOW" || name == "LARP_RT_GI_ULTRA")
                 .then(|| "1".into())
         });
         assert!(free.sun && free.gi_ultra && !free.trees);
@@ -212,8 +210,8 @@ mod tests {
             value_with("tree_tessellation_enabled", None, Some(1.0), all),
             None
         );
-        // Here the holds wait for LARP_ULTRA_HOLDS=1: unset, nothing is held.
-        assert_eq!(Free::from(|_| None), Free::ALL);
+        // Unset, every hold is on.
+        assert_eq!(Free::from(|_| None), Free::default());
         assert_eq!(Free::from(|name| (name == "LARP_ULTRA_HOLDS").then(|| "1".into())), Free::default());
     }
 }

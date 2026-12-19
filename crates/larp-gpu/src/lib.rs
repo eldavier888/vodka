@@ -234,20 +234,20 @@ fn enabled_by_default(name: &str) -> bool {
     })
 }
 
-/// `LARP_VRAM_SQUEEZE` (off by default; `1`/`on`/`true` turns it on, experimental): upstream
+/// `LARP_VRAM_SQUEEZE` (on unless `0`/`off`/`false`/`no`, as upstream v0.7.7 has it): upstream
 /// v0.7.7's video-memory changes for 8 GB cards (7132b81, 41441a0): 32 MiB buffer heaps under
 /// 10 GiB, streamed geometry in heaps of its own, idle ray-tracing and geometry chunks unmapped
 /// after 0.5 s instead of 2 s when over budget, texture heaps compacted at two blocks of slack
 /// past the budget, the elastic texture budget shrinking past its target despite refusals; and
 /// (recompdev/tequila f4227ff1) on cards under 15 GiB, the holes in the texture heaps no longer
-/// counted as free, so kept textures are let go while over budget.
+/// counted as free, so kept textures are let go while over budget. Each part goes by the card's
+/// own memory or by being over budget, so no card needs a setting for it.
 pub(crate) fn vram_squeeze() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_VRAM_SQUEEZE")
-            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
-        if on {
-            tracing::info!("video memory: upstream v0.7.7's 8 GB changes on (LARP_VRAM_SQUEEZE, experimental)");
+        let on = optimization("LARP_VRAM_SQUEEZE");
+        if !on {
+            tracing::info!("video memory: upstream v0.7.7's 8 GB changes off (LARP_VRAM_SQUEEZE=0)");
         }
         on
     })

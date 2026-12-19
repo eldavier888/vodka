@@ -69,15 +69,14 @@ void larp_dlss_mask_combine(uint3 id : SV_DispatchThreadID)
 }
 "#;
 
-/// Whether the combiner may run (`LARP_DLSS_MASK_COMBINE`: off here unless `1`/`on`/`true`,
-/// experimental; on by default in recompdev/tequila 531b151b).
+/// Whether the combiner may run (`LARP_DLSS_MASK_COMBINE`: on unless `0`/`off`/`false`/`no`,
+/// as in recompdev/tequila 531b151b; it runs only when the title hands a transparency mask).
 pub(super) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_DLSS_MASK_COMBINE")
-            .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
-        if on {
-            tracing::info!("DLSS: the title's transparency mask joins the bias mask (LARP_DLSS_MASK_COMBINE, experimental)");
+        let on = crate::optimization("LARP_DLSS_MASK_COMBINE");
+        if !on {
+            tracing::info!("DLSS: the title's transparency mask is left out of the bias mask (LARP_DLSS_MASK_COMBINE=0)");
         }
         on
     })
