@@ -466,7 +466,7 @@ impl<'a> Lower<'a> {
         let one = self.s.m.i32(1);
         let hit = self.s.m.cmp(d, pred::EQ, status, one);
         // With [`super::host_is_intel`] (an Intel card under Windows) or
-        // `LARP_RQ_MISS_GUARD=1` ([`rq_miss_guard`]) the committed hit's getters are in a
+        // by default ([`rq_miss_guard`], off with `LARP_RQ_MISS_GUARD=0`) the committed hit's getters are in a
         // block of their own that only a committed triangle hit enters, and a miss takes
         // its values at the join; elsewhere they are read in `d` whatever the status, and
         // the fields are selected after.
@@ -598,17 +598,18 @@ pub(in crate::emit) struct CommittedReads {
     pub(in crate::emit) fields: Vec<V>,
 }
 
-/// `LARP_RQ_MISS_GUARD`: on only for `1`/`on`/`true` (unset or anything else: off).
+/// `LARP_RQ_MISS_GUARD`: off only for `0`/`off`/`false` (unset or anything else: on, as
+/// upstream v0.8.0 guards these getters on every card, 6a180282).
 fn rq_miss_guard_from_env(raw: Option<&str>) -> bool {
-    raw.map(str::trim)
-        .is_some_and(|s| s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true"))
+    !raw.map(str::trim)
+        .is_some_and(|s| s == "0" || s.eq_ignore_ascii_case("off") || s.eq_ignore_ascii_case("false"))
 }
 
 /// Whether a ray query's committed-hit getters (front face, barycentrics, instance and
 /// primitive fields, committed t) are read only in lanes whose committed status is a
 /// triangle hit, on every card, as with [`super::host_is_intel`] (vodka-rdna 18c57226,
 /// larp 4af7e5d4: on a miss those getters are undefined, and some drivers return garbage
-/// a select after them does not undo). Default off; `LARP_RQ_MISS_GUARD=1` turns it on.
+/// a select after them does not undo). Default on; `LARP_RQ_MISS_GUARD=0` turns it off.
 /// One of [`crate::SWITCHES`].
 fn rq_miss_guard() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -869,19 +870,19 @@ mod tests {
     }
 
     #[test]
-    fn rq_miss_guard_default_off_and_opt_in() {
+    fn rq_miss_guard_default_on_and_opt_out() {
         let f = rq_miss_guard_from_env;
-        assert!(!f(None));
-        for off in ["0", "off", "false", "", "2"] {
+        assert!(f(None));
+        for off in ["0", " 0 ", "off", "FALSE"] {
             assert!(!f(Some(off)), "{off}");
         }
-        for on in ["1", " 1 ", "on", "TRUE"] {
+        for on in ["1", "on", "true", "", "2"] {
             assert!(f(Some(on)), "{on}");
         }
         // Part of every kept translation's key.
         assert!(crate::SWITCHES.contains(&"LARP_RQ_MISS_GUARD"));
         if std::env::var_os("LARP_RQ_MISS_GUARD").is_none() {
-            assert!(!rq_miss_guard());
+            assert!(rq_miss_guard());
         }
     }
 
